@@ -2,9 +2,9 @@
 // Zapis wyłącznie pod PROTO_KEY i META_KEY. Dane głównej aplikacji (MAIN_KEY) są tylko odczytywane.
 import * as D from "./data.js";
 import * as V from "./views.js";
-import { openReport } from "./report.js";
+import { openReport, loadReportFont } from "./report.js";
 
-const VERSION = "6.0 (test 7)";
+const VERSION = "6.0";
 const $ = id => document.getElementById(id);
 const S = {
   db: null, saved: "", meta: {}, today: D.todayISO(), month: "",
@@ -36,6 +36,8 @@ function init() {
   if (error) toast(error);
   if (!S.meta.introSeen) setTimeout(() => openSheet("intro", () => { S.meta.introSeen = true; saveMeta(); }), 400);
   try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+  // Czcionka do raportu – wczytywana w tle; bez niej raport użyje czcionki systemowej.
+  loadReportFont().then(f => { S.reportFont = f; }).catch(() => {});
   registerSW();
 }
 
@@ -90,7 +92,7 @@ function renderPanel() {
   const html = {
     range: () => V.rangeHTML(S.db, S.range, D.countRangeDays(S.range)),
     year: () => V.yearHTML(S.db, S.year),
-    settings: () => V.settingsHTML(S.db, S.meta.theme || "green"),
+    settings: () => V.settingsHTML(S.db, S.meta.theme || "green", S.meta.marks || "tiles"),
     backup: () => V.backupHTML(S.meta, !!shareFile(), !!D.readRaw(D.MAIN_KEY)),
     info: () => V.infoHTML(VERSION)
   }[S.panel];
@@ -323,7 +325,7 @@ async function printMonth(month) {
     if (!go) return;
   }
   const css = getComputedStyle(document.documentElement);
-  const how = openReport(S.db, month, { accent: css.getPropertyValue("--accent").trim(), soft: css.getPropertyValue("--accent-soft").trim() });
+  const how = openReport(S.db, month, { color: { accent: css.getPropertyValue("--accent").trim(), soft: css.getPropertyValue("--accent-soft").trim() }, font: S.reportFont });
   S.meta.reportDone = { ...(S.meta.reportDone || {}), [month]: "printed" };
   saveMeta();
   render({ sheet: false, panel: false });
@@ -333,20 +335,20 @@ async function printMonth(month) {
 // ---------- Kopia zapasowa ----------
 function shareFile() {
   if (typeof File !== "function" || !navigator.canShare) return null;
-  const f = new File([JSON.stringify(S.db, null, 2)], `czas-pracy-test-kopia_${S.today}.json.txt`, { type: "text/plain" });
+  const f = new File([JSON.stringify(S.db, null, 2)], `czas-pracy-kopia_${S.today}.json.txt`, { type: "text/plain" });
   try { return navigator.canShare({ files: [f] }) ? f : null; } catch { return null; }
 }
 async function shareBackup() {
   const f = shareFile();
   if (!f) return downloadBackup();
-  try { await navigator.share({ files: [f], title: "Kopia – Czas pracy (test)" }); }
+  try { await navigator.share({ files: [f], title: "Kopia – Czas pracy" }); }
   catch (e) { if (e?.name === "AbortError") return toast("Anulowano."); return downloadBackup(); }
   backupDone("Kopia udostępniona.");
 }
 function downloadBackup() {
   const blob = new Blob([JSON.stringify(S.db, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob), a = document.createElement("a");
-  a.href = url; a.download = `czas-pracy-test-kopia_${S.today}.json`; a.click();
+  a.href = url; a.download = `czas-pracy-kopia_${S.today}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   backupDone("Pobrano kopię do telefonu.");
 }
@@ -378,7 +380,7 @@ async function copyFromMain() {
   let incoming;
   try { incoming = D.normalize(JSON.parse(raw)); } catch { toast("Nie udało się odczytać danych Czasu pracy."); return; }
   if (S.db.entries.length) {
-    const ok = await ask({ title: "Skopiować dane?", message: "Dane wersji testowej zostaną zastąpione aktualnymi danymi z aplikacji Czas pracy. Główna aplikacja się nie zmieni.",
+    const ok = await ask({ title: "Skopiować dane?", message: "Dane w tej aplikacji zostaną zastąpione aktualnymi danymi ze starej wersji Czasu pracy. Stara wersja się nie zmieni.",
       buttons: [{ label: "Anuluj", value: false }, { label: "Skopiuj", value: true, kind: "primary" }] });
     if (!ok) return;
   }
@@ -550,6 +552,7 @@ const A = {
     if ($("rateVal")) $("rateVal").value = "";
   },
   "theme": el => { S.meta.theme = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); },
+  "marks": el => { S.meta.marks = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); render({ panel: false }); },
   "sheet-rate": () => openSheet("rate"),
   "sheet-tpl-add": () => openSheet("tpl"),
   "step": el => {
@@ -632,10 +635,11 @@ function bindEvents() {
   $("main").addEventListener("touchcancel", endDrag, { passive: true });
 }
 
-// Motyw (tylko wersja testowa): zapisany w META_KEY, nie w danych godzin.
+// Motyw i oznaczenia: zapisane w META_KEY (ustawienie telefonu), nie w danych godzin.
 function applyTheme() {
   const t = S.meta.theme || "green";
   if (t === "green") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  if (S.meta.marks === "bars") document.documentElement.dataset.marks = "bars"; else delete document.documentElement.dataset.marks;
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }

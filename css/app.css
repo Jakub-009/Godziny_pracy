@@ -1,4 +1,4 @@
-/* Czas pracy – prototyp 6.0 (test 2).
+/* Czas pracy 6.0.
    Zasady: jeden krój (Google Sans, licencja OFL – fonts/OFL-GoogleSans.txt) w jednej skali, zero obramowań, białe karty na jasnozielonkawym tle,
    pola wypełnione tłem zamiast ramek, zielone przyciski. Jedyny mocny akcent: „dziś”. */
 @font-face {
@@ -30,7 +30,7 @@
   --on-accent: #ffffff;
   --miss: #9a5c0b;     --miss-bg: #fffaf2;  --miss-soft: #fbefdc;
   --paid: #2f5891;     --paid-bg: #e6eefa;  --paid-row: #f8fafd;
-  --unpaid: #5c6330;   --unpaid-bg: #eef0e3; --unpaid-row: #fbfbf6;
+  --unpaid: #6a4bb8;   --unpaid-bg: #ece6f8; --unpaid-row: #faf8fd;
   --sick: #a23a36;     --sick-bg: #fbe9e8;  --sick-row: #fdf8f8;
   --off: #4b5852;      --off-bg: #edf2ef;
   --note: #74570f;     --note-bg: #faf2dc;
@@ -46,7 +46,7 @@
   background: var(--bg);
   -webkit-tap-highlight-color: transparent;
 }
-/* Motywy do porównania (wersja testowa). Zmieniają tylko kolory, nie układ. */
+/* Motywy kolorystyczne. Zmieniają tylko kolory, nie układ. */
 :root[data-theme="navy"] {
   --bg: #f2f4f8; --fill: #eaeef4; --fill-press: #dfe5ee; --hair: #e7ebf1;
   --ink: #161c28; --ink-2: #4a5365; --ink-3: #8a93a4;
@@ -56,6 +56,7 @@
   --row-press: #f5f7fb; --row-free: #fafbfd; --row-open: #f6f8fc;
   --grab: #d3d9e3; --switch-off: #d3d9e3; --bar: #d2dcec;
   --toast: #1a2333; --toast-act: #a9c4ef;
+  --m-paid: #1f8a6a; --t-paid: #d7efe6; --tn-paid: #17694f; /* urlop morski – niebieski to tu kolor motywu */
 }
 :root[data-theme="graphite"] {
   --bg: #f3f3f2; --fill: #efefed; --fill-press: #e4e4e1; --hair: #e9e9e7;
@@ -98,7 +99,6 @@ svg { display: block; }
 .top .navBtn { width: 40px; }
 .monthTitle:active { background: var(--fill-press); }
 .spacer { flex: 1; }
-.testBadge { font-size: 11px; font-weight: 700; color: var(--miss); background: var(--miss-soft); border-radius: 99px; padding: 3px 8px; margin-left: 8px; vertical-align: 2px; }
 .todayBtn { flex: 0 0 auto; height: 34px; padding: 0 13px; border-radius: 99px; font-size: 13.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); margin-right: 4px; }
 
 main { padding: 0 14px calc(48px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; touch-action: pan-y; }
@@ -110,11 +110,10 @@ main { padding: 0 14px calc(48px + env(safe-area-inset-bottom)); max-width: 640p
 
 /* ---------- Podsumowanie miesiąca ---------- */
 .sum { position: relative; background: var(--surface); border-radius: var(--r-card); padding: 18px 20px 18px; margin-top: 2px; }
-.sumHead { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px 0 0; }
-.sumLabel { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.sumTopRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-right: -6px; }
 .printBtn { width: 42px; height: 42px; background: var(--accent-soft); color: var(--accent); }
 .printBtn svg { width: 22px; height: 22px; }
-.sumHours { display: block; font-size: 44px; font-weight: 750; letter-spacing: -.04em; line-height: 1; margin-top: 6px; }
+.sumHours { display: block; font-size: 44px; font-weight: 750; letter-spacing: -.04em; line-height: 1; margin-top: 2px; }
 .sumHours small { font-size: 16px; font-weight: 600; color: var(--ink-3); letter-spacing: 0; margin-left: 6px; }
 .sumMoney { display: block; font-size: 17px; font-weight: 650; color: var(--ink-2); margin-top: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
@@ -334,7 +333,7 @@ button.row:active { background: var(--row-press); }
 .toast span { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.35; }
 .toast button { color: var(--toast-act); font-weight: 750; font-size: 14px; padding: 12px 14px; border-radius: 12px; }
 
-/* Wybór motywu (test) */
+/* Wybór motywu i oznaczeń */
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .themeBtn { background: var(--fill); border-radius: 18px; padding: 14px 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
 .themeBtn i { width: 34px; height: 34px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 3px rgba(255,255,255,.35); }
@@ -358,18 +357,44 @@ button.row:active { background: var(--row-press); }
 .cday.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .cday.today b { color: var(--accent); }
 .cday.today.sel { background: var(--accent-soft); }
-.cmarks { display: flex; gap: 3px; height: 5px; }
-.cm { display: block; width: 16px; height: 5px; border-radius: 3px; }
+/* Oznaczenia dni – mocne, łatwo odróżnialne kolory (wspólne dla wszystkich motywów). */
+:root {
+  --m-paid: #2a6bd8; --m-unpaid: #7a58c8; --m-sick: #dc3d33; --m-off: #7d8984; --m-miss: #f09a1a;
+  --t-paid: #dbe7fb; --t-unpaid: #e9e1f8; --t-sick: #fbdcd9; --t-off: #e4e9e7; --t-miss: #fde7c2;
+  --tn-paid: #1f56b3; --tn-unpaid: #5b3ea6; --tn-sick: #b52e26; --tn-off: #4b5852; --tn-miss: #a85f00;
+}
+.cmarks { display: flex; gap: 3px; height: 7px; }
+.cm { display: block; width: 22px; height: 7px; border-radius: 4px; }
 .cm.work { background: var(--accent); }
-.cm.paid { background: var(--paid); }
-.cm.unpaid { background: var(--unpaid); }
-.cm.sick { background: var(--sick); }
-.cm.off { background: #b9c3be; }
-.cm.miss { background: #e9a94a; }
+.cm.paid { background: var(--m-paid); }
+.cm.unpaid { background: var(--m-unpaid); }
+.cm.sick { background: var(--m-sick); }
+.cm.off { background: var(--m-off); }
+.cm.miss { background: var(--m-miss); }
+/* Wariant „Kafelki” (domyślny): nieobecności i braki zabarwiają cały kafelek, praca zostaje kreską. */
+:root:not([data-marks="bars"]) .cmarks { height: 6px; }
+:root:not([data-marks="bars"]) .cm { width: 20px; height: 6px; border-radius: 3px; }
+:root:not([data-marks="bars"]) .cday .cm:not(.work) { display: none; }
+:root:not([data-marks="bars"]) .cday.st-paid { background: var(--t-paid); }
+:root:not([data-marks="bars"]) .cday.st-unpaid { background: var(--t-unpaid); }
+:root:not([data-marks="bars"]) .cday.st-sick { background: var(--t-sick); }
+:root:not([data-marks="bars"]) .cday.st-off { background: var(--t-off); }
+:root:not([data-marks="bars"]) .cday.st-miss { background: var(--t-miss); }
+:root:not([data-marks="bars"]) .cday.st-paid b { color: var(--tn-paid); }
+:root:not([data-marks="bars"]) .cday.st-unpaid b { color: var(--tn-unpaid); }
+:root:not([data-marks="bars"]) .cday.st-sick b { color: var(--tn-sick); }
+:root:not([data-marks="bars"]) .cday.st-off b { color: var(--tn-off); }
+:root:not([data-marks="bars"]) .cday.st-miss b { color: var(--tn-miss); }
+:root:not([data-marks="bars"]) .calLegend .cm:not(.work) { width: 14px; height: 11px; border-radius: 3px; }
+:root:not([data-marks="bars"]) .calLegend .cm.paid { background: var(--t-paid); box-shadow: inset 0 0 0 1.5px var(--m-paid); }
+:root:not([data-marks="bars"]) .calLegend .cm.unpaid { background: var(--t-unpaid); box-shadow: inset 0 0 0 1.5px var(--m-unpaid); }
+:root:not([data-marks="bars"]) .calLegend .cm.sick { background: var(--t-sick); box-shadow: inset 0 0 0 1.5px var(--m-sick); }
+:root:not([data-marks="bars"]) .calLegend .cm.off { background: var(--t-off); box-shadow: inset 0 0 0 1.5px var(--m-off); }
+:root:not([data-marks="bars"]) .calLegend .cm.miss { background: var(--t-miss); box-shadow: inset 0 0 0 1.5px var(--m-miss); }
 .cnote { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #e2b23b; }
 .calLegend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 8px 0; font-size: 12px; font-weight: 650; color: var(--ink-3); }
 .calLegend span { display: flex; align-items: center; gap: 6px; }
-.calLegend .cm { width: 12px; height: 4px; }
+.calLegend .cm { width: 16px; height: 6px; }
 .selCard { background: var(--surface); border-radius: var(--r-card); padding: 18px; margin-top: 12px; }
 .selHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .selHead h3 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.02em; }
@@ -388,3 +413,9 @@ button.row:active { background: var(--row-press); }
 .introItem strong { font-size: 16px; font-weight: 750; }
 .introItem p { margin: 4px 0 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45; font-weight: 550; }
 .menuFoot { gap: 4px; }
+
+.markBtn .mini { display: flex; gap: 3px; align-items: center; height: 34px; }
+.markBtn .mini i { display: block; }
+.markBtn .mini .mk-bar { width: 14px; height: 6px; border-radius: 3px; }
+.markBtn .mini .mk-tile { width: 18px; height: 22px; border-radius: 6px; }
+.themes.two { grid-template-columns: repeat(2, 1fr); }

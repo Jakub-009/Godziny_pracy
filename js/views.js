@@ -2,7 +2,7 @@
 import {
   monthDays, getDay, dayMinutes, fmtHM, pln, escapeHtml, monthTitle, monthName, weekdayIndex, WD_SHORT,
   holidayName, isWorkday, isFilled, dayStatus, STATUS_LABEL, monthTotals, pluralPL, fmtDayMonth, fmtLongDate,
-  shiftMinutes, fmtFullDate, yearTotals, RATE_START, ym, todayISO, pad2
+  shiftMinutes, fmtFullDate, yearTotals, RATE_START, ym, todayISO, pad2, rateFor
 } from "./data.js";
 
 export const ICON = {
@@ -40,11 +40,12 @@ export function summaryHTML(db, month, today) {
     t.off && `<span class="chip off">${t.off} ${pluralPL(t.off, "dzień wolny", "dni wolne", "dni wolnych")}</span>`,
     t.missing && `<button class="chip miss" data-a="fill-month" type="button">brakuje ${t.missing} ${pluralPL(t.missing, "dnia", "dni", "dni")}</button>`
   ].filter(Boolean).join("");
-  return `<section class="sum" aria-label="Podsumowanie miesiąca">
-    <div class="sumHead"><span class="sumLabel">${monthName(month)}<span class="testBadge" title="Wersja testowa">TEST</span></span>
+  // Kwota tylko wtedy, gdy w tym miesiącu obowiązuje jakaś stawka (bez stawki „0,00 zł” nic nie mówi).
+  const hasRate = monthDays(month).some(iso => rateFor(db.settings, iso) > 0);
+  return `<section class="sum" aria-label="Podsumowanie: ${monthTitle(month)}">
+    <div class="sumTopRow"><span class="sumHours">${fmtHM(t.min)}<small>godz.</small></span>
       <button class="iconBtn printBtn" data-a="print" type="button" aria-label="Drukuj raport za ${monthTitle(month)}">${icon("print")}</button></div>
-    <span class="sumHours">${fmtHM(t.min)}<small>godz.</small></span>
-    <span class="sumMoney">${pln(t.money)}</span>
+    ${hasRate ? `<span class="sumMoney">${pln(t.money)}</span>` : ""}
     ${chips ? `<div class="chips">${chips}</div>` : ""}
   </section>`;
 }
@@ -53,8 +54,8 @@ export function summaryHTML(db, month, today) {
 export function bannerHTML(b) {
   if (!b) return "";
   if (b.kind === "start") return `<section class="startCard">
-      <h2>Wersja testowa nowego wyglądu</h2>
-      <p>Skopiuj swoje dane z aplikacji Czas pracy i sprawdź, jak się tu pracuje. Oryginał zostaje nietknięty.</p>
+      <h2>Przenieś swoje dane</h2>
+      <p>Skopiuj godziny ze starej wersji aplikacji Czas pracy. Stara wersja zostaje nietknięta.</p>
       <div class="row"><button class="btn" data-a="copy-main" type="button">Skopiuj dane</button>
       <button class="btn text" data-a="dismiss-start" type="button">Zacznij od zera</button></div></section>`;
   const close = `<button class="iconBtn bannerClose" data-a="dismiss-banner" data-kind="${b.kind}" data-month="${b.month || ""}" type="button" aria-label="Ukryj">${icon("close")}</button>`;
@@ -173,7 +174,7 @@ export function menuHTML() {
     ${tile("panel-settings", "settings", "Ustawienia", "Stawka, szablony, dni robocze")}
     ${tile("panel-backup", "backup", "Kopia zapasowa", "Zapisz lub wczytaj dane")}
   </div>
-  <div class="menuFoot"><button class="btn text" data-a="show-intro" type="button">Co nowego</button><button class="btn text" data-a="panel-info" type="button">O wersji testowej</button></div>`;
+  <div class="menuFoot"><button class="btn text" data-a="show-intro" type="button">Co nowego</button><button class="btn text" data-a="panel-info" type="button">O aplikacji</button></div>`;
 }
 
 const panelTop = title => `<div class="panelBar"><button class="iconBtn" data-a="close-panel" type="button" aria-label="Wróć">${icon("back")}</button></div>
@@ -234,7 +235,7 @@ export function yearHTML(db, year) {
 
 // ---------- Ustawienia ----------
 export const THEMES = [["green", "Zieleń", "#1f5745"], ["navy", "Granat", "#24406b"], ["graphite", "Grafit", "#2b2b30"]];
-export function settingsHTML(db, theme = "green") {
+export function settingsHTML(db, theme = "green", markMode = "tiles") {
   const s = db.settings;
   const tpls = s.shiftTemplates.map((t, i) => `<span class="tplChip">${t.start}–${t.end}<button data-a="del-tpl" data-i="${i}" type="button" aria-label="Usuń szablon ${t.start}–${t.end}">${icon("close")}</button></span>`).join("");
   const sw = (key, label, on) => `<label class="row"><span>${label}</span><input class="switch" type="checkbox" data-setting="${key}" ${on ? "checked" : ""}></label>`;
@@ -243,9 +244,14 @@ export function settingsHTML(db, theme = "green") {
     <button type="button" data-a="step" data-key="${key}" data-d="1" aria-label="Więcej">+</button></div></div>`;
   const rate = s.rateHistory[s.rateHistory.length - 1];
   const themes = THEMES.map(([v, l, c]) => `<button class="themeBtn${theme === v ? " on" : ""}" data-a="theme" data-v="${v}" type="button" aria-pressed="${theme === v}"><i style="background:${c}"></i>${l}</button>`).join("");
+  const marks = [["tiles", "Kafelki", `<i class="mk-tile" style="background:var(--t-paid)"></i><i class="mk-tile" style="background:var(--t-sick)"></i><i class="mk-tile" style="background:var(--t-miss)"></i>`],
+    ["bars", "Kreski", `<i class="mk-bar" style="background:var(--m-paid)"></i><i class="mk-bar" style="background:var(--m-sick)"></i><i class="mk-bar" style="background:var(--m-miss)"></i>`]]
+    .map(([v, l, mini]) => `<button class="themeBtn markBtn${markMode === v ? " on" : ""}" data-a="marks" data-v="${v}" type="button" aria-pressed="${markMode === v}"><span class="mini">${mini}</span>${l}</button>`).join("");
   return `${panelTop("Ustawienia")}<div class="panelBody">
-    <div class="label">Wygląd (do porównania w wersji testowej)</div>
+    <div class="label">Kolory</div>
     <div class="themes">${themes}</div>
+    <div class="label">Oznaczenia dni w kalendarzu</div>
+    <div class="themes two">${marks}</div>
     <div class="label">Rozliczenie</div>
     <div class="rows">
       <button class="row" data-a="sheet-rate" type="button"><span>Stawka godzinowa${s.rateHistory.length > 1 ? `<small>${s.rateHistory.length} zmiany w historii</small>` : ""}</span><span class="val">${pln(rate.rate)}</span>${icon("chev", "chev")}</button>
@@ -257,6 +263,9 @@ export function settingsHTML(db, theme = "green") {
     <div class="label">Dni robocze</div>
     <div class="rows">${sw("defaultIncludeSat", "Pracuję w soboty", s.defaultIncludeSat)}${sw("defaultIncludeSun", "Pracuję w niedziele", s.defaultIncludeSun)}${sw("defaultIncludeHolidays", "Pracuję w święta", s.defaultIncludeHolidays)}</div>
     <p class="hint">Pusty dzień roboczy jest oznaczany jako „Brak wpisu”. Pozostałe puste dni są zwinięte jako wolne.</p>
+    <div class="label">Raport</div>
+    <div class="rows">${sw("reportShowPay", "Pokazuj wypłatę na raporcie", s.reportShowPay !== false)}</div>
+    <p class="hint">Wypłata pojawia się tylko wtedy, gdy masz wpisaną stawkę.</p>
     <div class="label">Kopia zapasowa</div>
     <div class="rows">${step("backupReminderDays", "Przypominaj o kopii", "Co ile dni", s.backupReminderDays)}</div>
   </div>`;
@@ -294,17 +303,17 @@ export function backupHTML(meta, canShare, hasMain) {
         <button class="btn ${canShare ? "tonal" : ""} block" data-a="download-backup" type="button">Pobierz kopię do telefonu</button>
         <button class="btn text block" data-a="import" type="button">Wczytaj kopię z pliku</button>
       </div></div>
-    <div class="label">Wersja testowa</div>
-    <div class="card"><p class="hint" style="margin:0 0 14px">Kopiuje aktualne dane z aplikacji Czas pracy. Główna aplikacja nie jest zmieniana.</p>
-      <button class="btn tonal block" data-a="copy-main" type="button" ${hasMain ? "" : "disabled"}>${hasMain ? "Skopiuj dane z Czasu pracy" : "Na tym telefonie nie ma danych Czasu pracy"}</button></div>
+    <div class="label">Stara wersja aplikacji</div>
+    <div class="card"><p class="hint" style="margin:0 0 14px">Kopiuje aktualne dane ze starej wersji Czasu pracy na tym telefonie. Stara wersja nie jest zmieniana.</p>
+      <button class="btn tonal block" data-a="copy-main" type="button" ${hasMain ? "" : "disabled"}>${hasMain ? "Skopiuj dane ze starej wersji" : "Na tym telefonie nie ma starej wersji"}</button></div>
   </div>`;
 }
 
 export function infoHTML(version) {
-  return `${panelTop("O wersji testowej")}<div class="panelBody"><div class="card">
+  return `${panelTop("O aplikacji")}<div class="panelBody"><div class="card">
     <div class="bigValue" style="font-size:22px">Czas pracy ${version}</div>
-    <p class="hint" style="margin:10px 0 0">To wersja testowa nowego wyglądu. Zapisuje dane osobno, więc główna aplikacja Czas pracy nie jest przez nią zmieniana.</p>
-    <p class="hint" style="margin:10px 0 0">Godziny wpisane tutaj przeniesiesz do głównej aplikacji tak: zrób tu kopię, a w głównej aplikacji wczytaj ją i wybierz „Scal”.</p>
+    <p class="hint" style="margin:10px 0 0">Dane zapisują się tylko na tym telefonie. Rób od czasu do czasu kopię zapasową, najlepiej poza telefon.</p>
+    <p class="hint" style="margin:10px 0 0">Ta aplikacja zapisuje dane osobno od starej wersji Czasu pracy – zmiany w jednej nie trafiają do drugiej.</p>
   </div></div>`;
 }
 
@@ -316,7 +325,8 @@ export function calendarHTML(db, month, state) {
   for (const iso of days) {
     const day = getDay(db, iso), status = dayStatus(day), wd = weekdayIndex(iso), hol = holidayName(iso);
     const isToday = iso === state.today, missing = iso < state.today && isWorkday(iso, db.settings) && !isFilled(day);
-    const cls = ["cday", isToday && "today", state.sel === iso && "sel", (wd === 6 || hol) && "red", wd === 5 && "sat", iso > state.today && "fut"];
+    const cls = ["cday", isToday && "today", state.sel === iso && "sel", (wd === 6 || hol) && "red", wd === 5 && "sat", iso > state.today && "fut",
+      status ? "st-" + status : missing && "st-miss"];
     let marks = "";
     if (status) marks += `<i class="cm ${status}"></i>`;
     for (const _ of (day?.shifts || []).slice(0, 3)) marks += `<i class="cm work"></i>`;
@@ -326,7 +336,7 @@ export function calendarHTML(db, month, state) {
       <b>${+iso.slice(8)}</b><span class="cmarks">${marks}</span>${note}</button>`);
   }
   const head = CAL_HEAD.map((w, i) => `<span${i === 6 ? ' class="red"' : ""}>${w}</span>`).join("");
-  const legend = `<div class="calLegend"><span><i class="cm work"></i>praca</span><span><i class="cm paid"></i>urlop</span><span><i class="cm sick"></i>L4</span><span><i class="cm off"></i>wolne</span><span><i class="cm miss"></i>brak wpisu</span></div>`;
+  const legend = `<div class="calLegend"><span><i class="cm work"></i>praca</span><span><i class="cm paid"></i>urlop</span><span><i class="cm unpaid"></i>bezpłatny</span><span><i class="cm sick"></i>L4</span><span><i class="cm off"></i>wolne</span><span><i class="cm miss"></i>brak wpisu</span></div>`;
   return `<section class="calCard"><div class="calHead">${head}</div><div class="calGrid">${cells.join("")}</div></section>${legend}${selCardHTML(db, state.sel, state)}`;
 }
 

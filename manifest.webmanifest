@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Czas pracy (wersja testowa)",
-  "short_name": "Czas pracy TEST",
-  "description": "Testowa wersja nowego wyglądu aplikacji Czas pracy.",
+  "name": "Czas pracy",
+  "short_name": "Czas pracy",
+  "description": "Ewidencja godzin pracy, urlopów i zwolnień.",
   "lang": "pl",
   "start_url": "./",
   "scope": "./",
