@@ -1,4 +1,4 @@
-/* Czas pracy 6.0.
+/* Czas pracy 6.1.
    Zasady: jeden krój (Google Sans, licencja OFL – fonts/OFL-GoogleSans.txt) w jednej skali, zero obramowań, białe karty na jasnozielonkawym tle,
    pola wypełnione tłem zamiast ramek, zielone przyciski. Jedyny mocny akcent: „dziś”. */
 @font-face {
@@ -45,6 +45,7 @@
   color: var(--ink);
   background: var(--bg);
   -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
 }
 /* Motywy kolorystyczne. Zmieniają tylko kolory, nie układ. */
 :root[data-theme="navy"] {
@@ -419,3 +420,68 @@ button.row:active { background: var(--row-press); }
 .markBtn .mini .mk-bar { width: 14px; height: 6px; border-radius: 3px; }
 .markBtn .mini .mk-tile { width: 18px; height: 22px; border-radius: 6px; }
 .themes.two { grid-template-columns: repeat(2, 1fr); }
+
+/* ---------- Ciemny motyw ----------
+   Włączany atrybutem data-mode="dark" (Ustawienia → Motyw: Auto / Jasny / Ciemny).
+   Te same trzy kolory co w jasnym, tylko jaśniejsze akcenty na ciemnym tle. Raport zawsze drukuje się jasno. */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #0f1412; --surface: #18201c; --fill: #222b27; --fill-press: #2c3631; --hair: #252e2a;
+  --ink: #e3ebe7; --ink-2: #b2beb8; --ink-3: #7f8b86;
+  --accent: #86d3b3; --accent-press: #70c3a1; --accent-soft: #1d3a2e; --accent-soft-press: #26483a; --on-accent: #06261a;
+  --miss: #f0b45c; --miss-bg: #221b11; --miss-soft: #3a2c14;
+  --paid: #93b7f0; --paid-bg: #1d2b44; --paid-row: #161d28;
+  --unpaid: #baa4ef; --unpaid-bg: #2a2342; --unpaid-row: #1b1826;
+  --sick: #f2918a; --sick-bg: #3d201e; --sick-row: #241918;
+  --off: #b2beb8; --off-bg: #26302b;
+  --note: #e6c46e; --note-bg: #332a10;
+  --sun: #f08a80;
+  --row-press: #1f2824; --row-free: #141a17; --row-open: #1c2420;
+  --grab: #3a4540; --switch-off: #3a4540; --bar: #2d483c;
+  --toast: #2a3631; --toast-act: #9fdcc4;
+  --m-paid: #4f86e0; --m-unpaid: #8d6fd6; --m-sick: #e0554b; --m-off: #7d8984; --m-miss: #f0a23a;
+  --t-paid: #1f3354; --t-unpaid: #30264f; --t-sick: #4a2321; --t-off: #29312d; --t-miss: #4a3513;
+  --tn-paid: #a9c6f5; --tn-unpaid: #cbb8f4; --tn-sick: #f6a49d; --tn-off: #b2beb8; --tn-miss: #f4c47c;
+}
+:root[data-mode="dark"][data-theme="navy"] {
+  --bg: #0f1218; --surface: #181c24; --fill: #222733; --fill-press: #2c3241; --hair: #262b36;
+  --ink: #e3e8ef; --ink-2: #b2bccb; --ink-3: #7e8798;
+  --accent: #a3c0ef; --accent-press: #8eaee3; --accent-soft: #1f2c45; --accent-soft-press: #293958; --on-accent: #0b1a33;
+  --paid: #82d3b7; --paid-bg: #17362c; --paid-row: #131e1b;
+  --off: #b2bccb; --off-bg: #262b36;
+  --row-press: #1f2430; --row-free: #13161d; --row-open: #1c212b;
+  --grab: #3a4252; --switch-off: #3a4252; --bar: #2b3c5b;
+  --toast: #283041; --toast-act: #a9c4ef;
+  --m-paid: #26a07c; --t-paid: #173a2f; --tn-paid: #90e1c5;
+  --tn-off: #b2bccb; --t-off: #282d38;
+}
+:root[data-mode="dark"][data-theme="graphite"] {
+  --bg: #111113; --surface: #1b1b1e; --fill: #252529; --fill-press: #303035; --hair: #29292d;
+  --ink: #ececee; --ink-2: #b9b9bf; --ink-3: #85858c;
+  --accent: #e6e6e9; --accent-press: #d0d0d5; --accent-soft: #2d2d32; --accent-soft-press: #38383e; --on-accent: #18181b;
+  --off: #b9b9bf; --off-bg: #2a2a2e;
+  --row-press: #222226; --row-free: #161618; --row-open: #1f1f23;
+  --grab: #404046; --switch-off: #404046; --bar: #3a3a40;
+  --toast: #2c2c30; --toast-act: #e6e6e6;
+  --tn-off: #b9b9bf; --t-off: #2b2b2f;
+}
+:root[data-mode="dark"] dialog::backdrop { background: rgba(0, 0, 0, .55); }
+:root[data-mode="dark"] .themeBtn i { box-shadow: inset 0 0 0 2px rgba(255,255,255,.22); }
+/* Wybrane statusy: pełne, mocne kolory z białym napisem (jasne odcienie byłyby nieczytelne pod białym tekstem). */
+:root[data-mode="dark"] .pills button.on[data-v="paid"] { background: var(--m-paid); }
+:root[data-mode="dark"] .pills button.on[data-v="unpaid"] { background: var(--m-unpaid); }
+:root[data-mode="dark"] .pills button.on[data-v="sick"] { background: var(--m-sick); }
+:root[data-mode="dark"] .pills button.on[data-v="off"] { background: var(--m-off); }
+:root[data-mode="dark"] .meter i { background: var(--m-paid); }
+
+/* Wybór motywu jasny/ciemny i ustawienia powiadomień */
+.modeBtn .mini { width: 34px; height: 34px; border-radius: 50%; display: block; }
+.modeBtn .mini.auto { background: linear-gradient(135deg, #f1f5f3 50%, #18201c 50%); box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.modeBtn .mini.light { background: #f1f5f3; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.modeBtn .mini.dark { background: #18201c; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.row select { font-size: 15.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 99px; padding: 9px 14px; appearance: none; }
+.rows .pills { padding: 4px 14px 16px 20px; }
+.rows .pills button { background: var(--fill); padding: 9px 13px; font-size: 14px; }
+.pills button.on[data-a="notify-missing"] { background: var(--accent); color: var(--on-accent); }
+.rows.off > :not(:first-child) { opacity: .45; pointer-events: none; }
+.updateLink { text-decoration: none; }

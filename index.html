@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Czas pracy</title>
   <meta name="theme-color" content="#f1f5f3">
-  <meta name="color-scheme" content="light">
-  <script>try{var t=JSON.parse(localStorage.getItem("czas_pracy_proto_meta")||"{}").theme;if(t&&t!=="green")document.documentElement.dataset.theme=t;if(JSON.parse(localStorage.getItem("czas_pracy_proto_meta")||"{}").marks==="bars")document.documentElement.dataset.marks="bars"}catch(e){}</script>
+  <meta name="color-scheme" content="light dark">
+  <script>try{var m=JSON.parse(localStorage.getItem("czas_pracy_proto_meta")||"{}"),r=document.documentElement;if(m.theme&&m.theme!=="green")r.dataset.theme=m.theme;if(m.marks==="bars")r.dataset.marks="bars";if(m.mode==="dark"||(m.mode!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))r.dataset.mode="dark"}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">

@@ -2,7 +2,7 @@
 import {
   monthDays, getDay, dayMinutes, fmtHM, pln, escapeHtml, monthTitle, monthName, weekdayIndex, WD_SHORT,
   holidayName, isWorkday, isFilled, dayStatus, STATUS_LABEL, monthTotals, pluralPL, fmtDayMonth, fmtLongDate,
-  shiftMinutes, fmtFullDate, yearTotals, RATE_START, ym, todayISO, pad2, rateFor
+  shiftMinutes, fmtFullDate, yearTotals, RATE_START, ym, todayISO, pad2, rateFor, isMissingDay
 } from "./data.js";
 
 export const ICON = {
@@ -23,7 +23,9 @@ export const ICON = {
   list: "M3 13h2v-2H3v2Zm0 4h2v-2H3v2Zm0-8h2V7H3v2Zm4 4h14v-2H7v2Zm0 4h14v-2H7v2ZM7 7v2h14V7H7Z",
   calendar: "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10ZM9 14H7v-2h2v2Zm4 0h-2v-2h2v2Zm4 0h-2v-2h2v2Zm-8 4H7v-2h2v2Zm4 0h-2v-2h2v2Zm4 0h-2v-2h2v2Z",
   palette: "M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z",
-  bolt: "M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21Z"
+  bolt: "M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21Z",
+  bell: "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2Zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2Z",
+  moon: "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1Z"
 };
 export const icon = (name, cls = "") => `<svg viewBox="0 0 24 24"${cls ? ` class="${cls}"` : ""} aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
 const n = (v, one, few, many) => `${v} ${pluralPL(v, one, few, many)}`;
@@ -53,6 +55,14 @@ export function summaryHTML(db, month, today) {
 // ---------- Paski ----------
 export function bannerHTML(b) {
   if (!b) return "";
+  if (b.kind === "start" && b.native) return `<section class="startCard">
+      <h2>Przenieś swoje dane</h2>
+      <p>W wersji z przeglądarki otwórz Menu → Kopia zapasowa → Udostępnij kopię i zapisz plik (np. na Dysku albo w Pobranych). Potem wczytaj go tutaj.</p>
+      <div class="row"><button class="btn" data-a="import" type="button">Wczytaj kopię</button>
+      <button class="btn text" data-a="dismiss-start" type="button">Zacznij od zera</button></div></section>`;
+  if (b.kind === "update") return `<section class="banner"><span class="bannerText">Dostępna wersja <b>${escapeHtml(b.version)}</b></span>
+      <a class="bannerAct updateLink" href="${escapeHtml(b.url)}">Pobierz</a>
+      <button class="iconBtn bannerClose" data-a="dismiss-update" data-v="${escapeHtml(b.version)}" type="button" aria-label="Ukryj">${icon("close")}</button></section>`;
   if (b.kind === "start") return `<section class="startCard">
       <h2>Przenieś swoje dane</h2>
       <p>Skopiuj godziny ze starej wersji aplikacji Czas pracy. Stara wersja zostaje nietknięta.</p>
@@ -77,8 +87,7 @@ function weeksOf(month) {
   }
   return weeks;
 }
-const isMissing = (db, iso, today) => iso < today && isWorkday(iso, db.settings) && !isFilled(getDay(db, iso));
-export const missingIn = (db, days, today) => days.filter(iso => isMissing(db, iso, today));
+export const missingIn = (db, days, today) => days.filter(iso => isMissingDay(db, iso, today));
 
 export function listHTML(db, month, state) {
   return weeksOf(month).map(days => {
@@ -115,7 +124,7 @@ function dayHTML(db, iso, state) {
     cls.push("compact");
     return `<div class="${cls.filter(Boolean).join(" ")}" ${attrs}>${dn}<div class="dmain"><span class="muted">${hol ? escapeHtml(hol) : "Wolne"}</span></div></div>`;
   }
-  if (iso < state.today && work) { cls.push("miss"); main = `<span class="missText">Brak wpisu</span>`; }
+  if (isMissingDay(db, iso, state.today)) { cls.push("miss"); main = `<span class="missText">Brak wpisu</span>`; }
   else if (isToday) main = `<span class="muted">Dzisiaj</span>`;
   else if (iso > state.today) cls.push("future");
   if (!work && hol) main = `<span class="muted">${escapeHtml(hol)}</span>`;
@@ -235,8 +244,10 @@ export function yearHTML(db, year) {
 
 // ---------- Ustawienia ----------
 export const THEMES = [["green", "Zieleń", "#1f5745"], ["navy", "Granat", "#24406b"], ["graphite", "Grafit", "#2b2b30"]];
-export function settingsHTML(db, theme = "green", markMode = "tiles") {
-  const s = db.settings;
+export const MODES = [["auto", "Auto"], ["light", "Jasny"], ["dark", "Ciemny"]];
+// opts: { mode, notify: null | { config, permission } } – notify tylko w aplikacji na Androida
+export function settingsHTML(db, theme = "green", markMode = "tiles", opts = {}) {
+  const s = db.settings, mode = opts.mode || "auto";
   const tpls = s.shiftTemplates.map((t, i) => `<span class="tplChip">${t.start}–${t.end}<button data-a="del-tpl" data-i="${i}" type="button" aria-label="Usuń szablon ${t.start}–${t.end}">${icon("close")}</button></span>`).join("");
   const sw = (key, label, on) => `<label class="row"><span>${label}</span><input class="switch" type="checkbox" data-setting="${key}" ${on ? "checked" : ""}></label>`;
   const step = (key, label, sub, val, unit) => `<div class="row"><span>${label}<small>${sub}</small></span>
@@ -247,9 +258,13 @@ export function settingsHTML(db, theme = "green", markMode = "tiles") {
   const marks = [["tiles", "Kafelki", `<i class="mk-tile" style="background:var(--t-paid)"></i><i class="mk-tile" style="background:var(--t-sick)"></i><i class="mk-tile" style="background:var(--t-miss)"></i>`],
     ["bars", "Kreski", `<i class="mk-bar" style="background:var(--m-paid)"></i><i class="mk-bar" style="background:var(--m-sick)"></i><i class="mk-bar" style="background:var(--m-miss)"></i>`]]
     .map(([v, l, mini]) => `<button class="themeBtn markBtn${markMode === v ? " on" : ""}" data-a="marks" data-v="${v}" type="button" aria-pressed="${markMode === v}"><span class="mini">${mini}</span>${l}</button>`).join("");
+  const modes = MODES.map(([v, l]) => `<button class="themeBtn modeBtn${mode === v ? " on" : ""}" data-a="mode" data-v="${v}" type="button" aria-pressed="${mode === v}"><span class="mini ${v}"></span>${l}</button>`).join("");
   return `${panelTop("Ustawienia")}<div class="panelBody">
     <div class="label">Kolory</div>
     <div class="themes">${themes}</div>
+    <div class="label">Motyw</div>
+    <div class="themes">${modes}</div>
+    <p class="hint">Auto – jasny albo ciemny, tak jak w telefonie.</p>
     <div class="label">Oznaczenia dni w kalendarzu</div>
     <div class="themes two">${marks}</div>
     <div class="label">Rozliczenie</div>
@@ -266,9 +281,39 @@ export function settingsHTML(db, theme = "green", markMode = "tiles") {
     <div class="label">Raport</div>
     <div class="rows">${sw("reportShowPay", "Pokazuj wypłatę na raporcie", s.reportShowPay !== false)}</div>
     <p class="hint">Wypłata pojawia się tylko wtedy, gdy masz wpisaną stawkę.</p>
+    ${opts.notify ? notifyHTML(opts.notify) : ""}
     <div class="label">Kopia zapasowa</div>
     <div class="rows">${step("backupReminderDays", "Przypominaj o kopii", "Co ile dni", s.backupReminderDays)}</div>
   </div>`;
+}
+
+function notifyHTML({ config: c, permission }) {
+  const allowed = permission === "granted";
+  const on = c.on && allowed;
+  const sw = (key, label, sub, checked) => `<label class="row"><span>${label}<small>${sub}</small></span><input class="switch" type="checkbox" data-notify="${key}" ${checked ? "checked" : ""}></label>`;
+  const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === c.hour ? " selected" : ""}>${pad2(h)}:00</option>`).join("");
+  const modes = [["off", "Wyłączone"], ["daily", "Codziennie"], ["batch", "Gdy się zbiorą"]]
+    .map(([v, l]) => `<button type="button" data-a="notify-missing" data-v="${v}" class="${c.missing === v ? "on" : ""}" aria-pressed="${c.missing === v}">${l}</button>`).join("");
+  const missingSub = { off: "Bez przypomnień o pustych dniach",
+    daily: "W dzień roboczy, gdy dzisiejszy dzień jest pusty",
+    batch: `Gdy ${pluralPL(c.batch, "zbierze", "zbiorą", "zbierze")} się ${c.batch} ${pluralPL(c.batch, "pusty dzień roboczy", "puste dni robocze", "pustych dni roboczych")}, potem co 2 dni` }[c.missing];
+  const status = permission === "denied"
+    ? "Brak zgody. Włącz w ustawieniach telefonu: Aplikacje → Czas pracy → Powiadomienia."
+    : on ? `Najwyżej jedno dziennie, o ${pad2(c.hour)}:00` : "Wyłączone";
+  return `<div class="label">Powiadomienia</div>
+    <div class="rows${on ? "" : " off"}">
+      ${sw("on", "Przypomnienia", status, on)}
+      <div class="row"><span>Godzina</span><select id="notifyHour" aria-label="Godzina przypomnień">${hours}</select></div>
+      <div class="row"><span>Zaległe godziny<small>${missingSub}</small></span></div>
+      <div class="pills">${modes}</div>
+      ${c.missing === "batch" ? `<div class="row"><span>Po ilu pustych dniach</span>
+        <div class="stepper"><button type="button" data-a="notify-batch" data-d="-1" aria-label="Mniej">−</button><output>${c.batch}</output>
+        <button type="button" data-a="notify-batch" data-d="1" aria-label="Więcej">+</button></div></div>` : ""}
+      ${sw("month", "Koniec miesiąca", "1. dnia: czy poprzedni miesiąc jest kompletny", c.month)}
+      ${sw("backup", "Kopia zapasowa", "Według ustawienia „Przypominaj o kopii” poniżej", c.backup)}
+    </div>
+    ${on ? `<button class="btn text block" style="margin-top:6px" data-a="notify-test" type="button">Wyślij próbne powiadomienie</button>` : ""}
+    <p class="hint">Przypomnienie może przyjść kilkanaście minut po czasie – Android tak oszczędza baterię.</p>`;
 }
 export function rateSheetHTML(db) {
   const h = db.settings.rateHistory;
@@ -292,8 +337,24 @@ export function tplSheetHTML() {
 }
 
 // ---------- Kopia zapasowa ----------
-export function backupHTML(meta, canShare, hasMain) {
+export function backupHTML(meta, canShare, hasMain, native = null) {
   const last = meta.lastBackup ? fmtFullDate(meta.lastBackup.slice(0, 10)) : "";
+  if (native) {
+    const a = native.autoBackup;
+    const auto = a?.ok ? `Ostatnia: ${fmtFullDate(a.last)}.` : a && !a.ok ? "Ostatnia próba się nie udała – spróbuj „Zapisz teraz”." : "Jeszcze nie było.";
+    return `${panelTop("Kopia zapasowa")}<div class="panelBody">
+    <div class="card">
+      <div class="bigValue" style="font-size:24px">${last ? `Ostatnia kopia: ${last}` : "Nie masz jeszcze kopii"}</div>
+      <p class="hint" style="margin:8px 0 18px">Kopia to jeden plik z wszystkimi danymi. Wyślij ją poza telefon – na Dysk Google albo do siebie mailem.</p>
+      <div class="stack">
+        <button class="btn block" data-a="share-backup" type="button">Udostępnij kopię</button>
+        <button class="btn text block" data-a="import" type="button">Wczytaj kopię z pliku</button>
+      </div></div>
+    <div class="label">Kopia automatyczna</div>
+    <div class="card"><p class="hint" style="margin:0 0 14px">Co 7 dni, przy otwarciu aplikacji, plik zapisuje się w folderze Dokumenty/${escapeHtml(native.folder)} (4 ostatnie). Zostaje nawet po odinstalowaniu aplikacji. ${auto}</p>
+      <button class="btn tonal block" data-a="auto-backup" type="button">Zapisz teraz</button></div>
+  </div>`;
+  }
   return `${panelTop("Kopia zapasowa")}<div class="panelBody">
     <div class="card">
       <div class="bigValue" style="font-size:24px">${last ? `Ostatnia kopia: ${last}` : "Nie masz jeszcze kopii"}</div>
@@ -309,12 +370,18 @@ export function backupHTML(meta, canShare, hasMain) {
   </div>`;
 }
 
-export function infoHTML(version) {
+// native: null | { build, update: {version,url} | null, canCheck }
+export function infoHTML(version, native = null) {
   return `${panelTop("O aplikacji")}<div class="panelBody"><div class="card">
     <div class="bigValue" style="font-size:22px">Czas pracy ${version}</div>
+    ${native ? `<p class="hint" style="margin:6px 0 0">Aplikacja na Androida${native.build ? ` · budowanie ${escapeHtml(native.build)}` : ""}</p>` : ""}
     <p class="hint" style="margin:10px 0 0">Dane zapisują się tylko na tym telefonie. Rób od czasu do czasu kopię zapasową, najlepiej poza telefon.</p>
-    <p class="hint" style="margin:10px 0 0">Ta aplikacja zapisuje dane osobno od starej wersji Czasu pracy – zmiany w jednej nie trafiają do drugiej.</p>
-  </div></div>`;
+    <p class="hint" style="margin:10px 0 0">${native ? "Aplikacja ma osobne dane od wersji w przeglądarce – wpisuj godziny tylko w jednej z nich." : "Ta aplikacja zapisuje dane osobno od starej wersji Czasu pracy – zmiany w jednej nie trafiają do drugiej."}</p>
+  </div>
+  ${native?.canCheck ? `<div class="card">${native.update
+    ? `<p class="hint" style="margin:0 0 14px">Dostępna jest wersja ${escapeHtml(native.update.version)}. Pobierz plik APK i zainstaluj go na obecną wersję – dane zostaną.</p><a class="btn block updateLink" href="${escapeHtml(native.update.url)}">Pobierz wersję ${escapeHtml(native.update.version)}</a>`
+    : `<p class="hint" style="margin:0 0 14px">Aplikacja sama sprawdza nowe wersje raz na 12 godzin.</p><button class="btn tonal block" data-a="check-update" type="button">Sprawdź teraz</button>`}</div>` : ""}
+  </div>`;
 }
 
 // ---------- Widok kalendarza (siatka z kreskami) ----------
@@ -324,7 +391,7 @@ export function calendarHTML(db, month, state) {
   const cells = Array.from({ length: lead }, () => `<span class="cday blank"></span>`);
   for (const iso of days) {
     const day = getDay(db, iso), status = dayStatus(day), wd = weekdayIndex(iso), hol = holidayName(iso);
-    const isToday = iso === state.today, missing = iso < state.today && isWorkday(iso, db.settings) && !isFilled(day);
+    const isToday = iso === state.today, missing = isMissingDay(db, iso, state.today);
     const cls = ["cday", isToday && "today", state.sel === iso && "sel", (wd === 6 || hol) && "red", wd === 5 && "sat", iso > state.today && "fut",
       status ? "st-" + status : missing && "st-miss"];
     let marks = "";
@@ -345,7 +412,7 @@ function selCardHTML(db, iso, state) {
   const day = getDay(db, iso), status = dayStatus(day), min = dayMinutes(day), hol = holidayName(iso);
   const sub = [iso === state.today && "Dzisiaj", hol].filter(Boolean).join(", ");
   if (!isFilled(day)) {
-    const missing = iso < state.today && isWorkday(iso, db.settings);
+    const missing = isMissingDay(db, iso, state.today);
     return `<section class="selCard"><div class="selHead"><div><h3>${fmtLongDate(iso)}</h3>
       <p class="${missing ? "missText" : "muted"}">${missing ? "Brak wpisu" : sub || "Brak wpisu"}</p></div></div>${quickHTML(db, iso)}</section>`;
   }
@@ -359,14 +426,16 @@ function selCardHTML(db, iso, state) {
 }
 
 // ---------- Co nowego ----------
-export function introHTML() {
+export function introHTML(native = false) {
   const item = (ic, title, text) => `<div class="introItem"><span class="introIcon">${icon(ic)}</span><div><strong>${title}</strong><p>${text}</p></div></div>`;
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div>
     <div class="sheetHead"><h2>Co nowego</h2></div>
     <div class="introList">
       ${item("calendar", "Lista albo kalendarz", "Ikoną w prawym górnym rogu przełączasz widok miesiąca. Twój wybór zostaje zapamiętany.")}
-      ${item("palette", "Kolory", "W Ustawieniach, w sekcji Wygląd, wybierzesz zieleń, granat albo grafit.")}
+      ${item("palette", "Kolory", "W Ustawieniach, w sekcji Kolory, wybierzesz zieleń, granat albo grafit.")}
+      ${item("moon", "Ciemny motyw", "W Ustawieniach, w sekcji Motyw: jasny, ciemny albo tak jak w telefonie.")}
       ${item("bolt", "Szybsze wpisywanie", "Dotknij pustego dnia i wybierz godziny z szablonu – zapisują się od razu. Każdą zmianę możesz cofnąć.")}
+      ${native ? item("bell", "Powiadomienia", "Gdy zbiorą się puste dni i na początku miesiąca – czy poprzedni jest kompletny. Ustawisz je w Ustawieniach.") : ""}
     </div>
     <div class="sheetFoot"><button class="btn block" data-a="close-sheet" type="button">Zaczynamy</button></div>`;
 }

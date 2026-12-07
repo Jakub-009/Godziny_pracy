@@ -1,0 +1,15 @@
+{
+  "appId": "pl.jakub009.czaspracy",
+  "appName": "Czas pracy",
+  "webDir": "www",
+  "backgroundColor": "#F1F5F3",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_czas_pracy",
+      "iconColor": "#1F5745"
+    }
+  }
+}

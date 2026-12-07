@@ -1,4 +1,4 @@
-// Czas pracy – prototyp 6.0. Warstwa danych: model, zapis, obliczenia, operacje.
+// Czas pracy 6.1. Warstwa danych: model, zapis, obliczenia, operacje.
 // Format danych jest zgodny z 5.2 (te same pola). Nowe pole dnia: dayOff (dzień wolny).
 // Wersja 5.2 ignoruje dayOff, więc kopia z prototypu da się wczytać do 5.2 bez błędów.
 
@@ -140,8 +140,9 @@ export function holidays(year) {
   const map = new Map([
     ["01-01", "Nowy Rok"], ["01-06", "Trzech Króli"], ["05-01", "Święto Pracy"], ["05-03", "Święto Konstytucji 3 Maja"],
     ["08-15", "Wniebowzięcie NMP"], ["11-01", "Wszystkich Świętych"], ["11-11", "Święto Niepodległości"],
-    ["12-24", "Wigilia"], ["12-25", "Boże Narodzenie"], ["12-26", "Boże Narodzenie (2. dzień)"]
+    ["12-25", "Boże Narodzenie"], ["12-26", "Boże Narodzenie (2. dzień)"]
   ].map(([d, n]) => [`${year}-${d}`, n]));
+  if (year >= 2025) map.set(`${year}-12-24`, "Wigilia"); // dzień wolny od pracy od 2025 r.
   const e = easterSunday(year);
   for (const [delta, n] of [[0, "Wielkanoc"], [1, "Poniedziałek Wielkanocny"], [49, "Zielone Świątki"], [60, "Boże Ciało"]]) {
     const d = new Date(e); d.setDate(d.getDate() + delta); map.set(isoFromDate(d), n);
@@ -177,6 +178,13 @@ export const getDay = (db, date) => db.entries.find(d => d.date === date) || nul
 export const emptyDay = date => ({ date, note: "", shifts: [], vacation: false, leaveType: "", dayOff: false });
 export const dayStatus = day => day?.leaveType || (day?.dayOff ? "off" : "");
 export const isFilled = day => !!day && (day.shifts.length > 0 || !!day.leaveType || day.dayOff || !!day.note.trim());
+// Początek ewidencji: pierwszy wpisany dzień. Wcześniejsze puste dni nie są brakami.
+export const trackingStart = db => db.entries[0]?.date || "";
+// Brak wpisu: miniony dzień roboczy od początku ewidencji, bez godzin, statusu i notatki.
+export function isMissingDay(db, iso, today = todayISO()) {
+  const start = trackingStart(db);
+  return !!start && iso >= start && iso < today && isWorkday(iso, db.settings) && !isFilled(getDay(db, iso));
+}
 
 // Zwraca komunikat błędu albo "" gdy zakres się nie nakłada (sprawdza też nocki z sąsiednich dni).
 export function overlapError(db, date, start, end, skip = null) {
@@ -218,7 +226,7 @@ export function monthTotals(db, month, today = todayISO()) {
       if (day.dayOff) t.off++;
       if (day.note.trim()) t.notes++;
     }
-    if (iso < today && isWorkday(iso, db.settings) && !isFilled(day)) { t.missing++; t.missingDates.push(iso); }
+    if (isMissingDay(db, iso, today)) { t.missing++; t.missingDates.push(iso); }
   }
   t.money = round2(raw);
   return t;
@@ -239,7 +247,8 @@ export function monthCompletion(db, month, today = todayISO()) {
   const workdays = monthDays(month).filter(iso => isWorkday(iso, db.settings));
   if (!workdays.length) return { state: "", missing: [] };
   const last = workdays[workdays.length - 1];
-  const missing = workdays.filter(iso => !isFilled(getDay(db, iso)) && iso <= today);
+  const start = trackingStart(db);
+  const missing = workdays.filter(iso => !isFilled(getDay(db, iso)) && iso <= today && !!start && iso >= start);
   const ended = today > `${month}-${pad2(daysInMonth(month))}`;
   if (today >= last && !missing.length) return { state: "complete", missing };
   if (ended && missing.length) return { state: "incomplete", missing };

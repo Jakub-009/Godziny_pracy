@@ -1,10 +1,13 @@
-// Czas pracy – prototyp 6.0. Stan, zdarzenia, okna, cofanie.
-// Zapis wyłącznie pod PROTO_KEY i META_KEY. Dane głównej aplikacji (MAIN_KEY) są tylko odczytywane.
+// Czas pracy 6.1. Stan, zdarzenia, okna, cofanie.
+// Zapis wyłącznie pod PROTO_KEY i META_KEY. Dane starej wersji (MAIN_KEY) są tylko odczytywane.
+// Ten sam kod działa w przeglądarce i jako aplikacja na Androida (native.js – funkcje tylko z aplikacji).
 import * as D from "./data.js";
 import * as V from "./views.js";
-import { openReport, loadReportFont } from "./report.js";
+import * as N from "./native.js";
+import { openReport, loadReportFont, buildReportHTML, REPORT_COLORS } from "./report.js";
+import { reminderPlan, notifyConfig, BATCH_LIMITS } from "./reminders.js";
 
-const VERSION = "6.0";
+const VERSION = "6.1.0"; // przy zmianie: także "version" w package.json
 const $ = id => document.getElementById(id);
 const S = {
   db: null, saved: "", meta: {}, today: D.todayISO(), month: "",
@@ -13,7 +16,8 @@ const S = {
   fill: null,          // {from,to} – tryb „uzupełnij po kolei”
   sheet: null,         // {type:"day", date} | {type:"menu"}
   edit: { index: -1, start: "", end: "", error: "" },
-  panel: null, range: null, year: null
+  panel: null, range: null, year: null,
+  permission: "unavailable" // zgoda na powiadomienia (tylko aplikacja)
 };
 
 // ---------- Start ----------
@@ -34,11 +38,12 @@ function init() {
   render();
   requestAnimationFrame(() => scrollToDate(S.today, false));
   if (error) toast(error);
-  if (!S.meta.introSeen) setTimeout(() => openSheet("intro", () => { S.meta.introSeen = true; saveMeta(); }), 400);
+  // „Co nowego” raz na wersję z nowościami (6.1: ciemny motyw, w aplikacji powiadomienia).
+  if (S.meta.introSeen !== "6.1") setTimeout(() => openSheet("intro", () => { S.meta.introSeen = "6.1"; saveMeta(); }), 400);
   try { navigator.storage?.persist?.().catch(() => {}); } catch {}
   // Czcionka do raportu – wczytywana w tle; bez niej raport użyje czcionki systemowej.
   loadReportFont().then(f => { S.reportFont = f; }).catch(() => {});
-  registerSW();
+  if (N.isNative()) startNative(); else registerSW();
 }
 
 // ---------- Zapis i cofanie ----------
@@ -53,6 +58,7 @@ function commit(message = "", snap = null, opts = {}) {
   S.saved = JSON.stringify(S.db);
   render(opts);
   if (message) toast(message, snap);
+  rescheduleSoon();
   return true;
 }
 function undo(snap) {
@@ -85,24 +91,29 @@ function renderSheet() {
   else if (S.sheet?.type === "menu") sheet.innerHTML = V.menuHTML();
   else if (S.sheet?.type === "rate") sheet.innerHTML = V.rateSheetHTML(S.db);
   else if (S.sheet?.type === "tpl") sheet.innerHTML = V.tplSheetHTML();
-  else if (S.sheet?.type === "intro") sheet.innerHTML = V.introHTML();
+  else if (S.sheet?.type === "intro") sheet.innerHTML = V.introHTML(N.isNative());
 }
 function renderPanel() {
   const top = $("panel").scrollTop;
   const html = {
     range: () => V.rangeHTML(S.db, S.range, D.countRangeDays(S.range)),
     year: () => V.yearHTML(S.db, S.year),
-    settings: () => V.settingsHTML(S.db, S.meta.theme || "green", S.meta.marks || "tiles"),
-    backup: () => V.backupHTML(S.meta, !!shareFile(), !!D.readRaw(D.MAIN_KEY)),
-    info: () => V.infoHTML(VERSION)
+    settings: () => V.settingsHTML(S.db, S.meta.theme || "green", S.meta.marks || "tiles",
+      { mode: S.meta.mode || "auto", notify: N.isNative() ? { config: notifyConfig(S.db.settings), permission: S.permission } : null }),
+    backup: () => V.backupHTML(S.meta, !!shareFile(), !!D.readRaw(D.MAIN_KEY),
+      N.isNative() ? { folder: N.AUTO_FOLDER, autoBackup: N.deviceState().autoBackup } : null),
+    info: () => V.infoHTML(VERSION, N.isNative() ? { build: N.BUILD, update: N.updateInfo(VERSION), canCheck: N.canCheckUpdates() } : null)
   }[S.panel];
   if (html) { $("panel").innerHTML = html(); $("panel").scrollTop = top; }
 }
 
 function currentBanner(month = S.month) {
   const hasData = S.db.entries.length > 0;
-  if (!hasData && !S.meta.startDismissed && D.readRaw(D.MAIN_KEY)) return { kind: "start" };
-  if (month !== D.ym(S.today) || !hasData) return null;
+  if (!hasData && !S.meta.startDismissed && (N.isNative() || D.readRaw(D.MAIN_KEY))) return { kind: "start", native: N.isNative() };
+  if (month !== D.ym(S.today)) return null;
+  const update = N.updateInfo(VERSION);
+  if (update && S.meta.updateDismissed !== update.version) return { kind: "update", ...update };
+  if (!hasData) return null;
   const done = S.meta.reportDone || {};
   const cur = D.monthCompletion(S.db, month, S.today);
   if (cur.state === "complete" && !done[month]) return { kind: "complete", month };
@@ -231,6 +242,11 @@ function finishClose(dlg) {
   onClose.delete(dlg);
   cb?.();
 }
+function closeAllOverlays() {
+  const n = stack.length;
+  while (stack.length) finishClose(stack[stack.length - 1]);
+  if (n) { ignorePop++; history.go(-n); }
+}
 window.addEventListener("popstate", () => {
   if (ignorePop > 0) { ignorePop--; return; }
   const top = stack[stack.length - 1];
@@ -324,11 +340,17 @@ async function printMonth(month) {
       buttons: [{ label: "Anuluj", value: false }, { label: "Drukuj", value: true, kind: "primary" }] });
     if (!go) return;
   }
-  const css = getComputedStyle(document.documentElement);
-  const how = openReport(S.db, month, { color: { accent: css.getPropertyValue("--accent").trim(), soft: css.getPropertyValue("--accent-soft").trim() }, font: S.reportFont });
+  const opts = { color: REPORT_COLORS[S.meta.theme] || REPORT_COLORS.green, font: S.reportFont };
+  let how = "";
+  if (N.isNative()) {
+    // Aplikacja: systemowe okno druku Androida (drukarka albo „Zapisz jako PDF”).
+    try { await N.printHTML(buildReportHTML(S.db, month, { ...opts, forPrint: true }), `Ewidencja czasu pracy ${D.monthTitle(month)}`); }
+    catch (e) { toast(e?.message || "Nie udało się otworzyć drukowania."); return; }
+  } else how = openReport(S.db, month, opts);
   S.meta.reportDone = { ...(S.meta.reportDone || {}), [month]: "printed" };
   saveMeta();
   render({ sheet: false, panel: false });
+  rescheduleSoon();
   if (how === "downloaded") toast("Pobrano raport jako plik HTML – otwórz go i wybierz Drukuj.");
 }
 
@@ -339,6 +361,14 @@ function shareFile() {
   try { return navigator.canShare({ files: [f] }) ? f : null; } catch { return null; }
 }
 async function shareBackup() {
+  if (N.isNative()) {
+    // Aplikacja: pobieranie z przeglądarki nie działa – tylko systemowe „Udostępnij” (Dysk, mail, Pliki).
+    try {
+      if (await N.shareBackup(`czas-pracy-kopia_${S.today}.json`, JSON.stringify(S.db, null, 2))) backupDone("Kopia udostępniona.");
+      else toast("Anulowano.");
+    } catch (e) { toast(e?.message || "Nie udało się udostępnić kopii."); }
+    return;
+  }
   const f = shareFile();
   if (!f) return downloadBackup();
   try { await navigator.share({ files: [f], title: "Kopia – Czas pracy" }); }
@@ -355,6 +385,7 @@ function downloadBackup() {
 function backupDone(msg) {
   S.meta.lastBackup = new Date().toISOString(); saveMeta();
   render(); toast(msg);
+  rescheduleSoon();
 }
 async function importFile(file) {
   let incoming;
@@ -552,6 +583,26 @@ const A = {
     if ($("rateVal")) $("rateVal").value = "";
   },
   "theme": el => { S.meta.theme = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); },
+  "mode": el => { S.meta.mode = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); },
+  "dismiss-update": el => { S.meta.updateDismissed = el.dataset.v; saveMeta(); render(); },
+  "auto-backup": async () => {
+    const r = await N.autoBackup(JSON.stringify(S.db, null, 2), D.todayISO(), { force: true });
+    renderPanel();
+    toast(r?.ok ? `Zapisano w Dokumenty/${N.AUTO_FOLDER}.` : "Nie udało się zapisać kopii w Dokumentach.");
+  },
+  "check-update": async el => {
+    el.disabled = true;
+    try { await N.checkUpdate({ force: true }); toast(N.updateInfo(VERSION) ? "Jest nowa wersja." : "Masz najnowszą wersję."); }
+    catch { toast("Nie udało się sprawdzić – brak internetu?"); }
+    renderPanel(); render({ panel: false });
+  },
+  "notify-missing": el => setNotify({ missing: el.dataset.v }),
+  "notify-batch": el => {
+    const c = notifyConfig(S.db.settings);
+    const v = Math.min(BATCH_LIMITS[1], Math.max(BATCH_LIMITS[0], c.batch + Number(el.dataset.d)));
+    if (v !== c.batch) setNotify({ batch: v });
+  },
+  "notify-test": async () => { await N.testNotification(); toast("Wysłano próbne powiadomienie."); },
   "marks": el => { S.meta.marks = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); render({ panel: false }); },
   "sheet-rate": () => openSheet("rate"),
   "sheet-tpl-add": () => openSheet("tpl"),
@@ -587,6 +638,8 @@ function bindEvents() {
     const t = e.target;
     if (t.id === "monthPicker" && /^\d{4}-\d{2}$/.test(t.value)) setMonth(t.value);
     else if (t.id === "noteField") saveNoteFromField();
+    else if (t.id === "notifyHour") setNotify({ hour: Number(t.value) });
+    else if (t.dataset.notify) toggleNotify(t.dataset.notify, t.checked);
     else if (t.id === "fileInput") { const f = t.files?.[0]; t.value = ""; if (f) importFile(f); }
     else if (t.dataset.setting) { const snap = S.saved; S.db.settings[t.dataset.setting] = t.checked; commit("Zapisano.", snap); }
     else if (t.dataset.settingNum) {
@@ -635,14 +688,19 @@ function bindEvents() {
   $("main").addEventListener("touchcancel", endDrag, { passive: true });
 }
 
-// Motyw i oznaczenia: zapisane w META_KEY (ustawienie telefonu), nie w danych godzin.
+// Kolory, motyw (jasny/ciemny) i oznaczenia: zapisane w META_KEY (ustawienie telefonu), nie w danych godzin.
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
-  const t = S.meta.theme || "green";
-  if (t === "green") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-  if (S.meta.marks === "bars") document.documentElement.dataset.marks = "bars"; else delete document.documentElement.dataset.marks;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  const root = document.documentElement, t = S.meta.theme || "green", mode = S.meta.mode || "auto";
+  if (t === "green") delete root.dataset.theme; else root.dataset.theme = t;
+  if (S.meta.marks === "bars") root.dataset.marks = "bars"; else delete root.dataset.marks;
+  const dark = mode === "dark" || (mode === "auto" && darkQuery.matches);
+  if (dark) root.dataset.mode = "dark"; else delete root.dataset.mode;
+  const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  N.setBarsDark(dark);
 }
+darkQuery.addEventListener?.("change", () => { if ((S.meta.mode || "auto") === "auto") applyTheme(); });
 
 // Zsuwanie arkusza palcem – tylko za uchwyt (szara „fasolka” u góry).
 function bindSheetDrag() {
@@ -678,6 +736,79 @@ function bindSheetDrag() {
   };
   sheet.addEventListener("pointerup", end);
   sheet.addEventListener("pointercancel", end);
+}
+
+// ---------- Aplikacja na Androida ----------
+// Powiadomienia: plan układa się od nowa po każdym zapisie, otwarciu i powrocie do aplikacji.
+let rescheduleTimer = 0;
+function rescheduleSoon() {
+  if (!N.isNative()) return;
+  clearTimeout(rescheduleTimer);
+  rescheduleTimer = setTimeout(() => {
+    const config = notifyConfig(S.db.settings), today = D.todayISO();
+    const plan = reminderPlan(S.db, today, config, { hourPassed: new Date().getHours() >= config.hour,
+      lastBackup: S.meta.lastBackup, firstUse: S.meta.firstUse, reportDone: S.meta.reportDone });
+    N.schedule(plan, config).catch(e => console.warn("Powiadomienia:", e));
+  }, 800);
+}
+function setNotify(change) {
+  S.db.settings.notify = { ...notifyConfig(S.db.settings), ...change };
+  commit("Zapisano.", S.saved, { sheet: false });
+}
+async function toggleNotify(key, on) {
+  if (key === "on" && on && S.permission !== "granted") {
+    S.permission = await N.askPermission();
+    if (S.permission !== "granted") { renderPanel(); toast("Bez zgody telefon nie pokaże powiadomień."); return; }
+  }
+  setNotify({ [key]: on });
+}
+// Kopia automatyczna i sprawdzenie wersji – po starcie i po powrocie do aplikacji, bez blokowania ekranu.
+function background() {
+  setTimeout(async () => {
+    const before = JSON.stringify(N.updateInfo(VERSION));
+    if (S.db.entries.length) { try { await N.autoBackup(JSON.stringify(S.db, null, 2), D.todayISO()); } catch {} }
+    try { await N.checkUpdate(); } catch { /* bez internetu */ }
+    if (JSON.stringify(N.updateInfo(VERSION)) !== before) render({ sheet: false });
+  }, 2500);
+}
+// Dotknięcie powiadomienia: przejście we właściwe miejsce.
+function openRoute(route) {
+  if (!route) return;
+  closeAllOverlays();
+  if (route === "fill") {
+    const cur = D.ym(S.today), months = [D.addMonthsYM(cur, -1), cur];
+    const missing = months.flatMap(m => D.monthTotals(S.db, m, S.today).missingDates);
+    const month = missing.length ? D.ym(missing[0]) : cur;
+    setMonth(month, month === cur ? "today" : "top");
+    if (missing.length) startFill(`${month}-01`, `${month}-31`);
+  } else if (route.startsWith("month:")) setMonth(route.slice(6));
+  else if (route === "backup") setTimeout(() => openPanel("backup"), 50);
+  else if (route === "settings") setTimeout(() => openPanel("settings"), 50);
+}
+let pendingRoute = "";
+N.onNotificationTap(extra => { if (S.db) openRoute(extra.route); else pendingRoute = extra.route || ""; });
+async function startNative() {
+  N.setupApp({
+    // Systemowy „wstecz”: zamknij górne okno → zamknij aplikację.
+    onBack(exit) {
+      const top = stack[stack.length - 1];
+      if (top) closeOverlay(top); else exit();
+    },
+    onResume() {
+      if (D.todayISO() !== S.today) { S.today = D.todayISO(); render(); }
+      rescheduleSoon();
+      background();
+    }
+  });
+  S.permission = await N.permissionState();
+  if (!N.deviceState().asked) {
+    // Pierwsze uruchomienie: zgoda na powiadomienia (Android pyta tylko raz).
+    N.writeState({ asked: true });
+    S.permission = await N.askPermission();
+  }
+  rescheduleSoon();
+  background();
+  if (pendingRoute) { openRoute(pendingRoute); pendingRoute = ""; }
 }
 
 function registerSW() {

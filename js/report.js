@@ -1,5 +1,6 @@
 // Raport miesięczny A4 dla pracodawcy: pełna ewidencja wszystkich dni miesiąca.
-// Otwierany w nowej karcie i drukowany (albo „Zapisz jako PDF”). Czcionka Google Sans jest
+// W przeglądarce otwierany w nowej karcie i drukowany (albo „Zapisz jako PDF”); w aplikacji na Androida
+// trafia od razu do systemowego okna druku (opts.forPrint – bez przycisków i skryptu). Czcionka Google Sans jest
 // wbudowana w sam raport (data URL), bo karta raportu nie ma dostępu do plików aplikacji.
 import {
   monthDays, getDay, dayMinutes, fmtHM, pln, escapeHtml, monthTitle, weekdayIndex, holidayName,
@@ -91,7 +92,7 @@ export function buildReportHTML(db, month, opts = {}) {
   .noprint button.sec { background: ${color.soft}; color: ${color.accent}; }
   @media print { .noprint { display: none; } .doc { padding: 0; } }
 </style></head><body>
-<div class="noprint"><button onclick="window.print()">Drukuj / zapisz PDF</button><button class="sec" onclick="window.close()">Zamknij</button></div>
+${opts.forPrint ? "" : `<div class="noprint"><button onclick="window.print()">Drukuj / zapisz PDF</button><button class="sec" onclick="window.close()">Zamknij</button></div>`}
 <main class="doc">
   <header>
     <div><div class="kind">Ewidencja czasu pracy</div><h1>${escapeHtml(monthTitle(month))}</h1></div>
@@ -104,9 +105,16 @@ export function buildReportHTML(db, month, opts = {}) {
     <tfoot><tr><td colspan="3">Razem</td><td class="c-sum">${fmtHM(t.min)}</td><td></td></tr></tfoot>
   </table>
 </main>
-<script>document.fonts && document.fonts.ready.then(function(){ setTimeout(function(){ try { window.print(); } catch (e) {} }, 300); });</script>
+${opts.forPrint ? "" : `<script>document.fonts && document.fonts.ready.then(function(){ setTimeout(function(){ try { window.print(); } catch (e) {} }, 300); });</script>`}
 </body></html>`;
 }
+
+// Kolory raportu: zawsze jasne odcienie wybranego koloru (także przy ciemnym motywie aplikacji).
+export const REPORT_COLORS = {
+  green: { accent: "#1f5745", soft: "#e2efe8" },
+  navy: { accent: "#24406b", soft: "#e5ebf5" },
+  graphite: { accent: "#2b2b30", soft: "#dfdfe3" }
+};
 
 // Otwiera raport w nowej karcie; gdy przeglądarka zablokuje okno – pobiera plik HTML.
 export function openReport(db, month, opts) {
