@@ -485,3 +485,48 @@ button.row:active { background: var(--row-press); }
 .pills button.on[data-a="notify-missing"] { background: var(--accent); color: var(--on-accent); }
 .rows.off > :not(:first-child) { opacity: .45; pointer-events: none; }
 .updateLink { text-decoration: none; }
+
+/* ---------- Duża czcionka i powiększony ekran (np. Samsung: Rozmiar czcionki / Powiększenie ekranu) ----------
+   Android powiększa tekst w aplikacji zgodnie z ustawieniem telefonu, a ekran z „powiększeniem” jest węższy.
+   Elementy o stałych wymiarach rosną teraz razem z tekstem, a długie napisy się zawijają zamiast nachodzić. */
+.dn { width: auto; min-width: 44px; height: auto; min-height: 44px; padding: 4px 2px; }
+.day.compact .dn { height: auto; min-height: 36px; padding: 2px; }
+.dmain > * { max-width: 100%; }
+.weekHead { flex-wrap: wrap; gap: 2px 10px; }
+.sumTopRow > :first-child { min-width: 0; }
+.sumHours { overflow-wrap: break-word; }
+.sumHours small { display: inline-block; }
+.banner { flex-wrap: wrap; row-gap: 6px; }
+.bannerText { flex: 1 1 0; min-width: 6em; overflow-wrap: break-word; }
+.bannerAct { white-space: normal; text-align: center; flex: 0 1 auto; line-height: 1.2; }
+.banner .bannerClose { align-self: center; }
+.cday { height: auto; min-height: 58px; padding: 6px 0; gap: 6px; }
+.cday b { line-height: 1.05; }
+.selHead > :first-child, .row > span:first-child { min-width: 0; }
+.row > span:first-child { flex: 1; overflow-wrap: break-word; hyphens: auto; }
+/* Wejście / Wyjście / Dodaj: gdy brakuje miejsca, przycisk przechodzi pod pola (pola godzin nie mogą być za wąskie). */
+.timeRow { display: flex; flex-wrap: wrap; }
+.timeRow .field { flex: 1 1 6em; min-width: 0; }
+.timeRow .btn { flex: 1 0 auto; }
+/* Menu: kafelki i dolne odnośniki zawijają długie słowa zamiast wychodzić poza ekran. */
+.tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tile { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.menuFoot { flex-wrap: wrap; }
+.selRow { gap: 10px; flex-wrap: wrap; }
+.btn { max-width: 100%; }
+.btn.block { white-space: normal; text-align: center; height: auto; min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+.confirmActs button { height: auto; min-height: 44px; }
+.qbtn, .chip, .tag { max-width: 100%; }
+@media (max-width: 340px) {
+  main { padding-left: 10px; padding-right: 10px; }
+  .top { padding-left: 4px; padding-right: 4px; }
+  .top .navBtn { width: 34px; }
+  .monthTitle { font-size: 18px; }
+  .day { gap: 10px; padding-right: 12px; padding-left: 8px; }
+  .day + .day::before { left: 60px; }
+  .sum { padding: 16px 16px 16px; }
+  .sumHours { font-size: 38px; }
+  .banner { padding-left: 14px; }
+  .calCard { padding: 10px 6px; }
+  .calGrid { gap: 2px 2px; }
+}

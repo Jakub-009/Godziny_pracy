@@ -2,6 +2,7 @@
 //  - numer i nazwa wersji (z package.json i numeru budowania),
 //  - podpis wydania kluczem z sekretów GitHuba,
 //  - drukowanie raportu: własna wtyczka „Drukarka” (systemowe okno druku Androida, także „Zapisz jako PDF”),
+//  - rozmiar tekstu: rośnie z ustawieniem „Rozmiar czcionki” telefonu, ale najwyżej do 130%,
 //  - ikonka powiadomień i ikona aplikacji rysowane wektorowo (zegar jak na ikonie wersji z przeglądarki),
 //  - uprawnienia do zapisu kopii w Dokumentach (Android 10 i starsze).
 // Można uruchamiać wiele razy – zmiany nie dublują się.
@@ -83,6 +84,7 @@ public class DrukarkaPlugin extends Plugin {
             try {
                 WebView view = new WebView(getActivity());
                 view.getSettings().setJavaScriptEnabled(false);
+                view.getSettings().setTextZoom(100); // raport zawsze w normalnym rozmiarze, niezależnie od czcionki telefonu
                 view.setWebViewClient(new WebViewClient() {
                     private boolean started = false;
 
@@ -116,33 +118,84 @@ public class DrukarkaPlugin extends Plugin {
 }
 `);
 
+// Największe powiększenie tekstu w aplikacji (1.3 = 130%). Większe ustawienie telefonu jest przycinane do tej wartości.
+const MAX_TEXT_SCALE = 1.3;
+
 // Rejestracja wtyczki w głównej aktywności (Java albo Kotlin – zależnie od tego, co wygenerował Capacitor).
 const activity = readdirSync(javaDir).find(f => /^MainActivity\.(java|kt)$/.test(f));
 if (!activity) throw new Error(`Brak MainActivity w ${javaDir}.`);
 if (activity.endsWith('.java')) {
   writeFileSync(`${javaDir}/${activity}`, `package ${pkgName};
 
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // Tekst w aplikacji rośnie razem z ustawieniem „Rozmiar czcionki” w telefonie, ale najwyżej do 130%.
+    // Przy większym powiększeniu ekran aplikacji przestaje się mieścić.
+    private static final float MAX_TEXT_SCALE = ${MAX_TEXT_SCALE}f;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DrukarkaPlugin.class);
         super.onCreate(savedInstanceState);
+        applyTextZoom();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyTextZoom();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyTextZoom();
+    }
+
+    private void applyTextZoom() {
+        if (getBridge() == null) return;
+        WebView web = getBridge().getWebView();
+        if (web == null) return;
+        float scale = getResources().getConfiguration().fontScale;
+        web.getSettings().setTextZoom(Math.round(Math.min(scale, MAX_TEXT_SCALE) * 100));
     }
 }
 `);
 } else {
   writeFileSync(`${javaDir}/${activity}`, `package ${pkgName}
 
+import android.content.res.Configuration
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
+    // Tekst rośnie z „Rozmiarem czcionki” telefonu, ale najwyżej do 130%.
+    private val maxTextScale = ${MAX_TEXT_SCALE}f
+
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(DrukarkaPlugin::class.java)
         super.onCreate(savedInstanceState)
+        applyTextZoom()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyTextZoom()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyTextZoom()
+    }
+
+    private fun applyTextZoom() {
+        val web = bridge?.webView ?: return
+        val scale = resources.configuration.fontScale
+        web.settings.textZoom = Math.round(Math.min(scale, maxTextScale) * 100)
     }
 }
 `);

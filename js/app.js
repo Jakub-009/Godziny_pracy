@@ -7,7 +7,7 @@ import * as N from "./native.js";
 import { openReport, loadReportFont, buildReportHTML, REPORT_COLORS } from "./report.js";
 import { reminderPlan, notifyConfig, BATCH_LIMITS } from "./reminders.js";
 
-const VERSION = "6.1.0"; // przy zmianie: także "version" w package.json
+const VERSION = "6.1.1"; // przy zmianie: także "version" w package.json
 const $ = id => document.getElementById(id);
 const S = {
   db: null, saved: "", meta: {}, today: D.todayISO(), month: "",
