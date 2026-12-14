@@ -1,4 +1,4 @@
-// Czas pracy 6.1. Stan, zdarzenia, okna, cofanie.
+// Czas pracy 6.2. Stan, zdarzenia, okna, cofanie.
 // Zapis wyłącznie pod PROTO_KEY i META_KEY. Dane starej wersji (MAIN_KEY) są tylko odczytywane.
 // Ten sam kod działa w przeglądarce i jako aplikacja na Androida (native.js – funkcje tylko z aplikacji).
 import * as D from "./data.js";
@@ -7,8 +7,12 @@ import * as N from "./native.js";
 import { openReport, loadReportFont, buildReportHTML, REPORT_COLORS } from "./report.js";
 import { reminderPlan, notifyConfig, BATCH_LIMITS } from "./reminders.js";
 
-const VERSION = "6.1.1"; // przy zmianie: także "version" w package.json
+const VERSION = "6.2.0"; // przy zmianie: także "version" w package.json
 const $ = id => document.getElementById(id);
+const num = (v, one, few, many) => `${v} ${D.pluralPL(v, one, few, many)}`;
+const dni = v => num(v, "dzień", "dni", "dni");
+// Komunikat z kilku zdań: kropki zostają; jedno zdanie – bez kropki na końcu (jak w aplikacjach Androida).
+const sentences = parts => parts.length > 1 ? parts.join(" ") : (parts[0] || "").replace(/\.$/, "");
 const S = {
   db: null, saved: "", meta: {}, today: D.todayISO(), month: "",
   open: null,          // data rozwiniętego wiersza (szybkie szablony) – widok listy
@@ -64,7 +68,7 @@ function commit(message = "", snap = null, opts = {}) {
 function undo(snap) {
   S.db = D.normalize(JSON.parse(snap));
   S.edit = freshEdit();
-  commit("Cofnięto.");
+  commit("Cofnięto");
 }
 const saveMeta = () => D.saveMeta(S.meta);
 
@@ -87,8 +91,10 @@ function render(opts = {}) {
 }
 function renderSheet() {
   const sheet = $("sheet");
+  const names = { day: S.sheet?.date && D.fmtLongDate(S.sheet.date), menu: "Menu", rate: "Stawka godzinowa", tpl: "Nowy szablon godzin", intro: "Co nowego" };
+  sheet.setAttribute("aria-label", names[S.sheet?.type] || "Szczegóły");
   if (S.sheet?.type === "day") sheet.innerHTML = V.daySheetHTML(S.db, S.sheet.date, S.edit);
-  else if (S.sheet?.type === "menu") sheet.innerHTML = V.menuHTML();
+  else if (S.sheet?.type === "menu") sheet.innerHTML = V.menuHTML(N.isNative());
   else if (S.sheet?.type === "rate") sheet.innerHTML = V.rateSheetHTML(S.db);
   else if (S.sheet?.type === "tpl") sheet.innerHTML = V.tplSheetHTML();
   else if (S.sheet?.type === "intro") sheet.innerHTML = V.introHTML(N.isNative());
@@ -104,6 +110,8 @@ function renderPanel() {
       N.isNative() ? { folder: N.AUTO_FOLDER, autoBackup: N.deviceState().autoBackup } : null),
     info: () => V.infoHTML(VERSION, N.isNative() ? { build: N.BUILD, update: N.updateInfo(VERSION), canCheck: N.canCheckUpdates() } : null)
   }[S.panel];
+  const names = { range: "Kilka dni naraz", year: "Statystyki", settings: "Ustawienia", backup: "Kopia zapasowa", info: "O aplikacji" };
+  $("panel").setAttribute("aria-label", names[S.panel] || "Panel");
   if (html) { $("panel").innerHTML = html(); $("panel").scrollTop = top; }
 }
 
@@ -307,18 +315,18 @@ function saveNoteFromField() {
   if (!field || S.sheet?.type !== "day") return;
   const snap = S.saved;
   const r = D.setNote(S.db, S.sheet.date, field.value);
-  if (r.changed) commit("Zapisano notatkę.", snap, { sheet: false });
+  if (r.changed) commit("Zapisano notatkę", snap, { sheet: false });
 }
 
 // ---------- Szybkie wpisy z listy ----------
 function quick(date, fn, message) {
   const snap = S.saved;
   const r = fn();
-  if (!r.ok) { toast(r.message || "Nie udało się zapisać."); return; }
+  if (!r.ok) { toast(r.message || "Nie udało się zapisać. Spróbuj ponownie."); return; }
   let next = null;
   if (S.fill) next = V.missingIn(S.db, D.monthDays(S.month).filter(d => d >= S.fill.from && d <= S.fill.to && d !== date), S.today)[0] || null;
   if (S.meta.view === "calendar") S.sel = next || date; else S.open = next;
-  if (!next && S.fill) { S.fill = null; message += " Wszystko uzupełnione."; }
+  if (!next && S.fill) { S.fill = null; message += ". Wszystkie dni są wpisane."; }
   commit(message, snap);
   if (next) scrollToDate(next);
 }
@@ -336,22 +344,22 @@ function startFill(from, to) {
 async function printMonth(month) {
   const t = D.monthTotals(S.db, month, S.today);
   if (t.missing) {
-    const go = await ask({ title: "Niekompletny miesiąc", message: `W miesiącu ${D.monthName(month).toLowerCase()} brakuje ${t.missing} ${D.pluralPL(t.missing, "dnia", "dni", "dni")}. Drukować mimo to?`,
-      buttons: [{ label: "Anuluj", value: false }, { label: "Drukuj", value: true, kind: "primary" }] });
+    const go = await ask({ title: "Wydrukować niepełny raport?", message: `W ${D.monthLoc(month)} brakuje wpisów z ${num(t.missing, "dnia", "dni", "dni")}. W raporcie te dni zostaną puste.`,
+      buttons: [{ label: "Anuluj", value: false }, { label: "Drukuj mimo to", value: true, kind: "primary" }] });
     if (!go) return;
   }
   const opts = { color: REPORT_COLORS[S.meta.theme] || REPORT_COLORS.green, font: S.reportFont };
   let how = "";
   if (N.isNative()) {
     // Aplikacja: systemowe okno druku Androida (drukarka albo „Zapisz jako PDF”).
-    try { await N.printHTML(buildReportHTML(S.db, month, { ...opts, forPrint: true }), `Ewidencja czasu pracy ${D.monthTitle(month)}`); }
-    catch (e) { toast(e?.message || "Nie udało się otworzyć drukowania."); return; }
+    try { await N.printHTML(buildReportHTML(S.db, month, { ...opts, forPrint: true }), `Ewidencja czasu pracy – ${D.monthTitle(month)}`); }
+    catch (e) { console.warn("Drukowanie:", e); toast(N.canPrint() ? "Nie udało się otworzyć okna drukowania." : "Drukowanie nie jest dostępne w tej wersji aplikacji."); return; }
   } else how = openReport(S.db, month, opts);
   S.meta.reportDone = { ...(S.meta.reportDone || {}), [month]: "printed" };
   saveMeta();
   render({ sheet: false, panel: false });
   rescheduleSoon();
-  if (how === "downloaded") toast("Pobrano raport jako plik HTML – otwórz go i wybierz Drukuj.");
+  if (how === "downloaded") toast("Pobrano raport. Otwórz plik i wybierz Drukuj.");
 }
 
 // ---------- Kopia zapasowa ----------
@@ -364,23 +372,23 @@ async function shareBackup() {
   if (N.isNative()) {
     // Aplikacja: pobieranie z przeglądarki nie działa – tylko systemowe „Udostępnij” (Dysk, mail, Pliki).
     try {
-      if (await N.shareBackup(`czas-pracy-kopia_${S.today}.json`, JSON.stringify(S.db, null, 2))) backupDone("Kopia udostępniona.");
-      else toast("Anulowano.");
+      // Zamknięcie okna udostępniania bez wyboru – bez komunikatu, nic się nie stało.
+      if (await N.shareBackup(`czas-pracy-kopia_${S.today}.json`, JSON.stringify(S.db, null, 2))) backupDone("Kopia gotowa");
     } catch (e) { toast(e?.message || "Nie udało się udostępnić kopii."); }
     return;
   }
   const f = shareFile();
   if (!f) return downloadBackup();
-  try { await navigator.share({ files: [f], title: "Kopia – Czas pracy" }); }
-  catch (e) { if (e?.name === "AbortError") return toast("Anulowano."); return downloadBackup(); }
-  backupDone("Kopia udostępniona.");
+  try { await navigator.share({ files: [f], title: "Kopia zapasowa – Czas pracy" }); }
+  catch (e) { if (e?.name === "AbortError") return; return downloadBackup(); }
+  backupDone("Kopia gotowa");
 }
 function downloadBackup() {
   const blob = new Blob([JSON.stringify(S.db, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = `czas-pracy-kopia_${S.today}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  backupDone("Pobrano kopię do telefonu.");
+  backupDone("Pobrano kopię");
 }
 function backupDone(msg) {
   S.meta.lastBackup = new Date().toISOString(); saveMeta();
@@ -390,35 +398,38 @@ function backupDone(msg) {
 async function importFile(file) {
   let incoming;
   try { incoming = D.parseBackup(await file.text()); }
-  catch (e) { toast(e.message || "Nie udało się wczytać pliku."); return; }
+  catch (e) { toast(e instanceof SyntaxError || !e.message ? "Nie udało się odczytać pliku kopii." : e.message); return; }
   const info = D.analyzeImport(S.db, incoming);
-  const choice = await ask({ title: "Wczytać kopię?",
-    message: `W pliku: ${info.count} ${D.pluralPL(info.count, "dzień", "dni", "dni")}${info.from ? ` (${D.fmtShortDate(info.from)}.${info.from.slice(0, 4)} – ${D.fmtShortDate(info.to)}.${info.to.slice(0, 4)})` : ""}.\nRóżni się od obecnych danych: ${info.diff}.\n\nScal – dopisuje brakujące dane, przy różnicach zostawia to, co jest tutaj.\nZastąp – wczytuje plik zamiast obecnych danych.`,
+  const range = info.from ? ` (${D.fmtShortDate(info.from)}.${info.from.slice(0, 4)} – ${D.fmtShortDate(info.to)}.${info.to.slice(0, 4)})` : "";
+  const diff = info.diff ? `\n${num(info.diff, "dzień różni", "dni różnią", "dni różni")} się od tego, co masz w aplikacji.` : "";
+  const choice = await ask({ title: "Przywrócić dane z kopii?",
+    message: `Plik zawiera ${dni(info.count)}${range}.${diff}\n\nScal – dopisze brakujące dni i godziny. Przy różnicach zostawi to, co masz teraz.\nZastąp – usunie obecne dane (także ustawienia) i wczyta tylko te z pliku.`,
     buttons: [{ label: "Zastąp", value: "replace", kind: "danger" }, { label: "Anuluj", value: null }, { label: "Scal", value: "merge", kind: "primary" }] });
   if (!choice) return;
   const snap = S.saved;
   if (choice === "merge") {
     const r = D.mergeImport(S.db, incoming);
-    commit(`Scalono: ${r.addedDays} ${D.pluralPL(r.addedDays, "nowy dzień", "nowe dni", "nowych dni")}, ${r.addedShifts} ${D.pluralPL(r.addedShifts, "zakres", "zakresy", "zakresów")}.${r.conflicts ? ` Pominięto ${r.conflicts} nachodzących.` : ""}`, snap);
+    commit(sentences([`Scalono dane: ${num(r.addedDays, "nowy dzień", "nowe dni", "nowych dni")}, ${num(r.addedShifts, "wpis godzin", "wpisy godzin", "wpisów godzin")}.`,
+      r.conflicts && `Pominięto ${num(r.conflicts, "wpis", "wpisy", "wpisów")} – nakładały się na Twoje godziny.`].filter(Boolean)), snap);
   } else {
     S.db = incoming;
-    commit("Wczytano kopię.", snap);
+    commit("Przywrócono dane z kopii", snap);
   }
 }
 async function copyFromMain() {
   const raw = D.readRaw(D.MAIN_KEY);
-  if (!raw) { toast("Na tym telefonie nie ma danych aplikacji Czas pracy."); return; }
+  if (!raw) { toast("Na tym telefonie nie ma danych ze starej wersji."); return; }
   let incoming;
-  try { incoming = D.normalize(JSON.parse(raw)); } catch { toast("Nie udało się odczytać danych Czasu pracy."); return; }
+  try { incoming = D.normalize(JSON.parse(raw)); } catch { toast("Nie udało się odczytać danych ze starej wersji."); return; }
   if (S.db.entries.length) {
-    const ok = await ask({ title: "Skopiować dane?", message: "Dane w tej aplikacji zostaną zastąpione aktualnymi danymi ze starej wersji Czasu pracy. Stara wersja się nie zmieni.",
-      buttons: [{ label: "Anuluj", value: false }, { label: "Skopiuj", value: true, kind: "primary" }] });
+    const ok = await ask({ title: "Zastąpić obecne dane?", message: "Obecne dane, także ustawienia, zostaną zastąpione danymi ze starej wersji Czasu pracy. W starej wersji nic się nie zmieni.",
+      buttons: [{ label: "Anuluj", value: false }, { label: "Zastąp dane", value: true, kind: "danger" }] });
     if (!ok) return;
   }
   const snap = S.saved;
   S.db = incoming;
   S.meta.startDismissed = true; saveMeta();
-  commit(`Skopiowano dane: ${incoming.entries.length} ${D.pluralPL(incoming.entries.length, "dzień", "dni", "dni")}.`, snap);
+  commit(`Skopiowano ze starej wersji: ${dni(incoming.entries.length)}`, snap);
   requestAnimationFrame(() => scrollToDate(S.today, false));
 }
 
@@ -442,7 +453,7 @@ function updateRangeButton() {
   if (!btn) return;
   const what = V.RANGE_WHAT[r.kind];
   btn.disabled = !c;
-  btn.textContent = c ? `Zapisz ${what} dla ${c} ${D.pluralPL(c, "dnia", "dni", "dni")}` : "Brak dni w tym zakresie";
+  btn.textContent = c ? V.rangeApplyLabel(what, c) : V.RANGE_NONE;
 }
 function openSheet(type, closeCb) {
   S.sheet = { type };
@@ -461,17 +472,21 @@ async function applyRange(remove) {
   const r = readRange();
   const status = r.kind === "hours" ? "" : r.kind;
   if (remove) {
-    const ok = await ask({ title: "Usunąć w zakresie?", message: r.kind === "hours" ? `Usunąć zakres ${r.start || "?"}–${r.end || "?"} z dni ${D.fmtShortDate(r.from)}–${D.fmtShortDate(r.to)}?` : `Usunąć status z dni ${D.fmtShortDate(r.from)}–${D.fmtShortDate(r.to)}?`,
-      buttons: [{ label: "Anuluj", value: false }, { label: "Usuń", value: true, kind: "primary" }] });
+    if (r.kind === "hours" && (!D.normalizeTime(r.start) || !D.normalizeTime(r.end))) { toast("Wpisz godzinę wejścia i wyjścia."); return; }
+    if (!D.isValidDateISO(r.from) || !D.isValidDateISO(r.to)) { toast("Wybierz daty „Od” i „Do”."); return; }
+    const days = r.from === r.to ? `dnia ${D.fmtShortDate(r.from)}` : `dni ${D.fmtShortDate(r.from)}–${D.fmtShortDate(r.to)}`;
+    const ok = await ask({ title: r.kind === "hours" ? "Usunąć godziny?" : "Usunąć oznaczenia dni?",
+      message: r.kind === "hours" ? `Godziny ${D.normalizeTime(r.start)}–${D.normalizeTime(r.end)} zostaną usunięte z ${days}.` : `Urlopy, zwolnienia L4 i dni wolne zostaną usunięte z ${days}.`,
+      buttons: [{ label: "Anuluj", value: false }, { label: "Usuń", value: true, kind: "danger" }] });
     if (!ok) return;
   }
   const snap = S.saved;
   const res = D.applyRange(S.db, { from: r.from, to: r.to, kind: r.kind === "hours" ? "hours" : "status", start: r.start, end: r.end, status, remove, sat: r.sat, sun: r.sun, hol: r.hol });
   if (res.error) { toast(res.error); return; }
-  const parts = [`${remove ? "Usunięto" : "Zapisano"} w ${res.changed} ${D.pluralPL(res.changed, "dniu", "dniach", "dniach")}.`];
-  if (res.skipped) parts.push(`Pominięto ${res.skipped} ${D.pluralPL(res.skipped, "dzień wolny", "dni wolne", "dni wolnych")}.`);
-  if (res.conflicts) parts.push(`${res.conflicts} ${D.pluralPL(res.conflicts, "dzień miał", "dni miały", "dni miało")} nachodzące godziny.`);
-  commit(parts.join(" "), snap);
+  const parts = [remove ? `Usunięto z ${num(res.changed, "dnia", "dni", "dni")}.` : `Zapisano ${dni(res.changed)}.`];
+  if (res.skipped) parts.push(`Pominięto ${num(res.skipped, "dzień wolny", "dni wolne", "dni wolnych")}.`);
+  if (res.conflicts) parts.push(`Pominięto też ${dni(res.conflicts)}, w których godziny nakładały się na wpisane.`);
+  commit(sentences(parts), snap);
 }
 
 // ---------- Zdarzenia ----------
@@ -488,8 +503,8 @@ const A = {
     if (!S.open) S.fill = null;
     render();
   },
-  "quick-tpl": el => { const t = S.db.settings.shiftTemplates[+el.dataset.i]; if (t) quick(el.dataset.date, () => D.addShift(S.db, el.dataset.date, t.start, t.end), `${D.fmtShortDate(el.dataset.date)}: ${t.start}–${t.end}.`); },
-  "quick-off": el => quick(el.dataset.date, () => D.setStatus(S.db, el.dataset.date, "off"), `${D.fmtShortDate(el.dataset.date)}: dzień wolny.`),
+  "quick-tpl": el => { const t = S.db.settings.shiftTemplates[+el.dataset.i]; if (t) quick(el.dataset.date, () => D.addShift(S.db, el.dataset.date, t.start, t.end), `${D.fmtShortDate(el.dataset.date)}: zapisano ${t.start}–${t.end}`); },
+  "quick-off": el => quick(el.dataset.date, () => D.setStatus(S.db, el.dataset.date, "off"), `${D.fmtShortDate(el.dataset.date)}: zapisano dzień wolny`),
   "quick-more": el => openDay(el.dataset.date),
   "toggle-view": () => {
     S.meta.view = S.meta.view === "calendar" ? "list" : "calendar"; saveMeta();
@@ -526,26 +541,26 @@ const A = {
   // arkusz dnia
   "edit-shift": el => { const sh = D.getDay(S.db, S.sheet.date)?.shifts[+el.dataset.i]; if (sh) { S.edit = { index: +el.dataset.i, start: sh.start, end: sh.end, error: "" }; renderSheet(); } },
   "cancel-edit": () => { S.edit = freshEdit(); renderSheet(); },
-  "del-shift": el => { const snap = S.saved; D.removeShift(S.db, S.sheet.date, +el.dataset.i); S.edit = freshEdit(); commit("Usunięto godziny.", snap); },
+  "del-shift": el => { const snap = S.saved; D.removeShift(S.db, S.sheet.date, +el.dataset.i); S.edit = freshEdit(); commit("Usunięto godziny", snap); },
   "sheet-tpl": el => {
     const t = S.db.settings.shiftTemplates[+el.dataset.i], snap = S.saved;
     const r = D.addShift(S.db, S.sheet.date, t.start, t.end);
     if (!r.ok) { S.edit.error = r.message; renderSheet(); return; }
-    S.edit = freshEdit(); commit(`Dodano ${t.start}–${t.end}.`, snap);
+    S.edit = freshEdit(); commit(`Dodano ${t.start}–${t.end}`, snap);
   },
   "save-shift": () => {
     const start = $("tStart").value, end = $("tEnd").value, snap = S.saved, date = S.sheet.date;
     const r = S.edit.index >= 0 ? D.updateShift(S.db, date, S.edit.index, start, end) : D.addShift(S.db, date, start, end);
     if (!r.ok) { S.edit = { ...S.edit, start, end, error: r.message }; renderSheet(); return; }
     const was = S.edit.index >= 0;
-    S.edit = freshEdit(); commit(was ? "Zapisano zmiany." : `Dodano ${D.normalizeTime(start)}–${D.normalizeTime(end)}.`, snap);
+    S.edit = freshEdit(); commit(was ? "Zapisano godziny" : `Dodano ${D.normalizeTime(start)}–${D.normalizeTime(end)}`, snap);
   },
   "set-status": el => {
     const v = el.dataset.v, date = S.sheet.date, day = D.getDay(S.db, date);
-    if (v === "off" && day?.shifts.length) { toast("Dzień z godzinami pracy nie może być dniem wolnym. Najpierw usuń godziny."); return; }
+    if (v === "off" && day?.shifts.length) { toast("Aby oznaczyć dzień jako wolny, najpierw usuń godziny pracy."); return; }
     if (D.dayStatus(day) === v) return;
     const snap = S.saved; D.setStatus(S.db, date, v);
-    commit(v ? `${D.STATUS_LABEL[v]}.` : "Usunięto status dnia.", snap);
+    commit(v ? `Zapisano: ${D.STATUS_LABEL[v][0].toLowerCase()}${D.STATUS_LABEL[v].slice(1)}` : "Usunięto oznaczenie dnia", snap);
   },
   "close-sheet": () => closeOverlay($("sheet")),
 
@@ -572,14 +587,14 @@ const A = {
   // ustawienia
   "add-rate": async () => {
     const val = $("rateVal").valueAsNumber, from = $("rateFrom").value;
-    if (!Number.isFinite(val) || val < 0) return toast("Wpisz poprawną stawkę.");
+    if (!Number.isFinite(val) || val < 0) return toast("Wpisz stawkę, np. 35,00.");
     if (!D.isValidDateISO(from)) return toast("Wybierz datę, od której obowiązuje stawka.");
     const next = S.db.settings.rateHistory.find(r => r.from > from);
     const affected = S.db.entries.filter(d => d.date >= from && (!next || d.date < next.from) && D.dayMinutes(d) > 0).length;
-    const ok = await ask({ title: "Nowa stawka", message: `${D.pln(val)} od ${D.fmtFullDate(from)}.${affected ? `\nZmieni wyliczenia dla ${affected} ${D.pluralPL(affected, "dnia", "dni", "dni")} już wpisanych.` : ""}`,
+    const ok = await ask({ title: "Zapisać nową stawkę?", message: `${D.pln(val)}/h od ${D.fmtFullDate(from)}.${affected ? `\nWypłata za ${num(affected, "wpisany dzień", "wpisane dni", "wpisanych dni")} zostanie przeliczona.` : ""}`,
       buttons: [{ label: "Anuluj", value: false }, { label: "Zapisz", value: true, kind: "primary" }] });
     if (!ok) return;
-    const snap = S.saved; D.addRate(S.db, from, val); commit("Zapisano stawkę.", snap);
+    const snap = S.saved; D.addRate(S.db, from, val); commit("Zapisano stawkę", snap);
     if ($("rateVal")) $("rateVal").value = "";
   },
   "theme": el => { S.meta.theme = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); },
@@ -588,12 +603,12 @@ const A = {
   "auto-backup": async () => {
     const r = await N.autoBackup(JSON.stringify(S.db, null, 2), D.todayISO(), { force: true });
     renderPanel();
-    toast(r?.ok ? `Zapisano w Dokumenty/${N.AUTO_FOLDER}.` : "Nie udało się zapisać kopii w Dokumentach.");
+    toast(r?.ok ? `Zapisano kopię w folderze Dokumenty/${N.AUTO_FOLDER}` : "Nie udało się zapisać kopii automatycznej.");
   },
   "check-update": async el => {
     el.disabled = true;
-    try { await N.checkUpdate({ force: true }); toast(N.updateInfo(VERSION) ? "Jest nowa wersja." : "Masz najnowszą wersję."); }
-    catch { toast("Nie udało się sprawdzić – brak internetu?"); }
+    try { await N.checkUpdate({ force: true }); toast(N.updateInfo(VERSION) ? "Dostępna jest nowa wersja" : "Masz najnowszą wersję"); }
+    catch { toast("Nie udało się sprawdzić. Sprawdź połączenie z internetem."); }
     renderPanel(); render({ panel: false });
   },
   "notify-missing": el => setNotify({ missing: el.dataset.v }),
@@ -602,7 +617,7 @@ const A = {
     const v = Math.min(BATCH_LIMITS[1], Math.max(BATCH_LIMITS[0], c.batch + Number(el.dataset.d)));
     if (v !== c.batch) setNotify({ batch: v });
   },
-  "notify-test": async () => { await N.testNotification(); toast("Wysłano próbne powiadomienie."); },
+  "notify-test": async () => { await N.testNotification(); toast("Wysłano powiadomienie testowe"); },
   "marks": el => { S.meta.marks = el.dataset.v; saveMeta(); applyTheme(); renderPanel(); render({ panel: false }); },
   "sheet-rate": () => openSheet("rate"),
   "sheet-tpl-add": () => openSheet("tpl"),
@@ -612,17 +627,17 @@ const A = {
     if (v === S.db.settings[key]) return;
     S.db.settings[key] = v; commit();
   },
-  "del-rate": el => { const snap = S.saved; D.removeRate(S.db, +el.dataset.i); commit("Usunięto stawkę.", snap); },
+  "del-rate": el => { const snap = S.saved; D.removeRate(S.db, +el.dataset.i); commit("Usunięto stawkę", snap); },
   "add-tpl": () => {
     const start = D.normalizeTime($("tplStart").value), end = D.normalizeTime($("tplEnd").value), list = S.db.settings.shiftTemplates;
-    if (!start || !end || start === end) return toast("Uzupełnij poprawnie wejście i wyjście.");
-    if (list.some(t => t.start === start && t.end === end)) return toast("Taki szablon już jest.");
+    if (!start || !end || start === end) return toast("Wpisz godzinę wejścia i wyjścia.");
+    if (list.some(t => t.start === start && t.end === end)) return toast("Taki szablon już istnieje.");
     if (list.length >= 8) return toast("Możesz mieć najwyżej 8 szablonów.");
     const snap = S.saved; list.push({ start, end });
     if (S.sheet?.type === "tpl") closeOverlay($("sheet"));
-    commit("Dodano szablon.", snap);
+    commit("Dodano szablon", snap);
   },
-  "del-tpl": el => { const snap = S.saved; S.db.settings.shiftTemplates.splice(+el.dataset.i, 1); commit("Usunięto szablon.", snap); }
+  "del-tpl": el => { const snap = S.saved; S.db.settings.shiftTemplates.splice(+el.dataset.i, 1); commit("Usunięto szablon", snap); }
 };
 
 function bindEvents() {
@@ -641,11 +656,12 @@ function bindEvents() {
     else if (t.id === "notifyHour") setNotify({ hour: Number(t.value) });
     else if (t.dataset.notify) toggleNotify(t.dataset.notify, t.checked);
     else if (t.id === "fileInput") { const f = t.files?.[0]; t.value = ""; if (f) importFile(f); }
-    else if (t.dataset.setting) { const snap = S.saved; S.db.settings[t.dataset.setting] = t.checked; commit("Zapisano.", snap); }
+    // Zmiana przełącznika jest widoczna od razu – bez komunikatu „Zapisano”. Błąd zapisu nadal się pokaże (commit).
+    else if (t.dataset.setting) { S.db.settings[t.dataset.setting] = t.checked; commit(); }
     else if (t.dataset.settingNum) {
       const v = t.valueAsNumber;
       if (!Number.isFinite(v) || v < Number(t.min || 0)) { toast("Nieprawidłowa wartość."); renderPanel(); return; }
-      const snap = S.saved; S.db.settings[t.dataset.settingNum] = v; commit("Zapisano.", snap);
+      S.db.settings[t.dataset.settingNum] = v; commit();
     }
   });
   document.addEventListener("input", e => {
@@ -753,12 +769,12 @@ function rescheduleSoon() {
 }
 function setNotify(change) {
   S.db.settings.notify = { ...notifyConfig(S.db.settings), ...change };
-  commit("Zapisano.", S.saved, { sheet: false });
+  commit("", null, { sheet: false });
 }
 async function toggleNotify(key, on) {
   if (key === "on" && on && S.permission !== "granted") {
     S.permission = await N.askPermission();
-    if (S.permission !== "granted") { renderPanel(); toast("Bez zgody telefon nie pokaże powiadomień."); return; }
+    if (S.permission !== "granted") { renderPanel(); toast("Bez zgody na powiadomienia przypomnienia nie będą działać."); return; }
   }
   setNotify({ [key]: on });
 }

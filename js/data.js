@@ -1,4 +1,4 @@
-// Czas pracy 6.1. Warstwa danych: model, zapis, obliczenia, operacje.
+// Czas pracy 6.2. Warstwa danych: model, zapis, obliczenia, operacje.
 // Format danych jest zgodny z 5.2 (te same pola). Nowe pole dnia: dayOff (dzień wolny).
 // Wersja 5.2 ignoruje dayOff, więc kopia z prototypu da się wczytać do 5.2 bez błędów.
 
@@ -113,7 +113,7 @@ export function loadDB(key) {
   const raw = readRaw(key);
   if (!raw) return { db: null, error: "" };
   try { return { db: normalize(JSON.parse(raw)), error: "" }; }
-  catch (e) { return { db: null, error: "Nie udało się odczytać danych: " + (e.message || e) }; }
+  catch (e) { console.error("Odczyt danych", e); return { db: null, error: "Nie udało się odczytać zapisanych danych. Wczytaj kopię zapasową." }; }
 }
 export function saveDB(key, db) {
   try { localStorage.setItem(key, JSON.stringify(db)); return true; }
@@ -140,7 +140,7 @@ export function holidays(year) {
   const map = new Map([
     ["01-01", "Nowy Rok"], ["01-06", "Trzech Króli"], ["05-01", "Święto Pracy"], ["05-03", "Święto Konstytucji 3 Maja"],
     ["08-15", "Wniebowzięcie NMP"], ["11-01", "Wszystkich Świętych"], ["11-11", "Święto Niepodległości"],
-    ["12-25", "Boże Narodzenie"], ["12-26", "Boże Narodzenie (2. dzień)"]
+    ["12-25", "Boże Narodzenie"], ["12-26", "Drugi dzień Bożego Narodzenia"]
   ].map(([d, n]) => [`${year}-${d}`, n]));
   if (year >= 2025) map.set(`${year}-12-24`, "Wigilia"); // dzień wolny od pracy od 2025 r.
   const e = easterSunday(year);
@@ -152,7 +152,7 @@ export function holidays(year) {
 }
 export const holidayName = iso => holidays(+iso.slice(0, 4)).get(iso) || "";
 
-// Dzień roboczy według ustawień „Soboty / Niedziele / Święta to dni robocze”.
+// Dzień roboczy według ustawień „Pracuję w soboty / niedziele / święta”.
 export function isWorkday(iso, settings) {
   const wd = weekdayIndex(iso);
   if (holidayName(iso) && !settings.defaultIncludeHolidays) return false;
@@ -190,7 +190,7 @@ export function isMissingDay(db, iso, today = todayISO()) {
 export function overlapError(db, date, start, end, skip = null) {
   const cand = shiftRange(date, start, end);
   if (!cand) return normalizeTime(start) && normalizeTime(start) === normalizeTime(end)
-    ? "Godzina wejścia i wyjścia nie mogą być takie same." : "Uzupełnij poprawnie godzinę wejścia i wyjścia.";
+    ? "Godzina wejścia i wyjścia muszą się różnić." : "Wpisz godzinę wejścia i wyjścia.";
   for (const d of [addDaysISO(date, -1), date, addDaysISO(date, 1)]) {
     const day = getDay(db, d);
     if (!day) continue;
@@ -198,7 +198,7 @@ export function overlapError(db, date, start, end, skip = null) {
       if (skip && skip.date === d && skip.index === i) continue;
       const r = shiftRange(d, sh.start, sh.end);
       if (r && Math.max(r.s, cand.s) < Math.min(r.e, cand.e))
-        return `Ten zakres nachodzi na ${d === date ? "" : fmtShortDate(d) + " "}${sh.start}–${sh.end}.`;
+        return `Te godziny nakładają się na ${d === date ? "" : fmtShortDate(d) + ", "}${sh.start}–${sh.end}.`;
     }
   }
   return "";
@@ -258,10 +258,15 @@ export function monthCompletion(db, month, today = todayISO()) {
 // ---------- Formatowanie dat ----------
 const MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
 const MONTHS_GEN = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+// Miejscownik – po „w”: „w grudniu brakuje…”.
+const MONTHS_LOC = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"];
 export const WD_SHORT = ["Pn", "Wt", "Śr", "Czw", "Pt", "Sb", "Nd"];
 const WD_LONG = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 export const monthName = month => cap(MONTHS[+month.slice(5, 7) - 1]);
+export const monthLoc = month => MONTHS_LOC[+month.slice(5, 7) - 1]; // „w grudniu”
+// Biernik po „za” = mianownik małą literą: „za grudzień”.
+export const monthAcc = month => MONTHS[+month.slice(5, 7) - 1];
 export const monthTitle = month => `${monthName(month)} ${month.slice(0, 4)}`;
 export const fmtShortDate = iso => `${+iso.slice(8)}.${iso.slice(5, 7)}`;
 export const fmtLongDate = iso => `${WD_LONG[weekdayIndex(iso)]}, ${+iso.slice(8)} ${MONTHS_GEN[+iso.slice(5, 7) - 1]}`;
@@ -293,7 +298,7 @@ export function addShift(db, date, start, end) {
 export function updateShift(db, date, index, start, end) {
   start = normalizeTime(start); end = normalizeTime(end);
   const day = getDay(db, date);
-  if (!day?.shifts[index]) return { ok: false, message: "Nie znaleziono zakresu." };
+  if (!day?.shifts[index]) return { ok: false, message: "Nie znaleziono tych godzin." };
   const err = overlapError(db, date, start, end, { date, index });
   if (err) return { ok: false, message: err };
   day.shifts[index] = { start, end };
@@ -330,9 +335,10 @@ export function setNote(db, date, text) {
 // opts: {from,to,kind:"hours"|"status", start,end,status, remove, sat,sun,hol}
 export function applyRange(db, opts) {
   const res = { changed: 0, skipped: 0, conflicts: 0 };
-  if (!isValidDateISO(opts.from) || !isValidDateISO(opts.to) || opts.to < opts.from) return { ...res, error: "Sprawdź daty „od” i „do”." };
+  if (!isValidDateISO(opts.from) || !isValidDateISO(opts.to)) return { ...res, error: "Wybierz daty „Od” i „Do”." };
+  if (opts.to < opts.from) return { ...res, error: "Data „Do” nie może być wcześniejsza niż „Od”." };
   if (opts.kind === "hours" && !opts.remove && overlapError({ entries: [] }, opts.from, opts.start, opts.end))
-    return { ...res, error: "Uzupełnij poprawnie godzinę wejścia i wyjścia." };
+    return { ...res, error: "Wpisz godzinę wejścia i wyjścia." };
   for (let iso = opts.from; iso <= opts.to; iso = addDaysISO(iso, 1)) {
     const wd = weekdayIndex(iso), hol = !!holidayName(iso);
     if ((wd === 5 && !opts.sat) || (wd === 6 && !opts.sun) || (hol && !opts.hol)) { res.skipped++; continue; }
@@ -381,7 +387,7 @@ export function removeRate(db, index) {
 // ---------- Import / scalanie ----------
 export function parseBackup(text) {
   const value = JSON.parse(text);
-  if (!value || typeof value !== "object" || !Array.isArray(value.entries)) throw Error("To nie jest kopia aplikacji Czas pracy.");
+  if (!value || typeof value !== "object" || !Array.isArray(value.entries)) throw Error("Ten plik nie jest kopią zapasową Czasu pracy.");
   return normalize(clone(value));
 }
 export function analyzeImport(db, incoming) {

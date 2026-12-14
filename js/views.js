@@ -5,6 +5,9 @@ import {
   shiftMinutes, fmtFullDate, yearTotals, RATE_START, ym, todayISO, pad2, rateFor, isMissingDay
 } from "./data.js";
 
+// Teksty: na „Ty”, krótko, „telefon” (nie „urządzenie”), „albo” (nie „lub”), bez form rodzajowych.
+// Liczby zawsze z odmianą (pluralPL). Zasady i słownik: notatka „Audyt tekstów w aplikacjach”.
+
 export const ICON = {
   left: "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z",
   right: "M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z",
@@ -40,7 +43,7 @@ export function summaryHTML(db, month, today) {
     t.unpaid && `<span class="chip unpaid">${dni(t.unpaid)} urlopu bezpłatnego</span>`,
     t.sick && `<span class="chip sick">${dni(t.sick)} zwolnienia L4</span>`,
     t.off && `<span class="chip off">${t.off} ${pluralPL(t.off, "dzień wolny", "dni wolne", "dni wolnych")}</span>`,
-    t.missing && `<button class="chip miss" data-a="fill-month" type="button">brakuje ${t.missing} ${pluralPL(t.missing, "dnia", "dni", "dni")}</button>`
+    t.missing && `<button class="chip miss" data-a="fill-month" type="button">${dni(t.missing)} bez wpisu</button>`
   ].filter(Boolean).join("");
   // Kwota tylko wtedy, gdy w tym miesiącu obowiązuje jakaś stawka (bez stawki „0,00 zł” nic nie mówi).
   const hasRate = monthDays(month).some(iso => rateFor(db.settings, iso) > 0);
@@ -56,24 +59,24 @@ export function summaryHTML(db, month, today) {
 export function bannerHTML(b) {
   if (!b) return "";
   if (b.kind === "start" && b.native) return `<section class="startCard">
-      <h2>Przenieś swoje dane</h2>
-      <p>W wersji z przeglądarki otwórz Menu → Kopia zapasowa → Udostępnij kopię i zapisz plik (np. na Dysku albo w Pobranych). Potem wczytaj go tutaj.</p>
+      <h2>Przenieś dane ze starej wersji</h2>
+      <p>W starej wersji (w przeglądarce) wejdź w Menu → Kopia zapasowa → Udostępnij kopię i zapisz plik w telefonie. Potem wczytaj go tutaj.</p>
       <div class="row"><button class="btn" data-a="import" type="button">Wczytaj kopię</button>
-      <button class="btn text" data-a="dismiss-start" type="button">Zacznij od zera</button></div></section>`;
-  if (b.kind === "update") return `<section class="banner"><span class="bannerText">Dostępna wersja <b>${escapeHtml(b.version)}</b></span>
+      <button class="btn text" data-a="dismiss-start" type="button">Zacznij od nowa</button></div></section>`;
+  if (b.kind === "update") return `<section class="banner"><span class="bannerText">Nowa wersja <b>${escapeHtml(b.version)}</b></span>
       <a class="bannerAct updateLink" href="${escapeHtml(b.url)}">Pobierz</a>
       <button class="iconBtn bannerClose" data-a="dismiss-update" data-v="${escapeHtml(b.version)}" type="button" aria-label="Ukryj">${icon("close")}</button></section>`;
   if (b.kind === "start") return `<section class="startCard">
-      <h2>Przenieś swoje dane</h2>
-      <p>Skopiuj godziny ze starej wersji aplikacji Czas pracy. Stara wersja zostaje nietknięta.</p>
+      <h2>Przenieś dane ze starej wersji</h2>
+      <p>Skopiuj godziny i ustawienia ze starej wersji Czasu pracy. W starej wersji nic się nie zmieni.</p>
       <div class="row"><button class="btn" data-a="copy-main" type="button">Skopiuj dane</button>
-      <button class="btn text" data-a="dismiss-start" type="button">Zacznij od zera</button></div></section>`;
+      <button class="btn text" data-a="dismiss-start" type="button">Zacznij od nowa</button></div></section>`;
   const close = `<button class="iconBtn bannerClose" data-a="dismiss-banner" data-kind="${b.kind}" data-month="${b.month || ""}" type="button" aria-label="Ukryj">${icon("close")}</button>`;
-  if (b.kind === "complete") return `<section class="banner"><span class="bannerText"><b>${monthName(b.month)}</b> jest kompletny</span>
+  if (b.kind === "complete") return `<section class="banner"><span class="bannerText"><b>${monthName(b.month)}</b> – wszystko wpisane</span>
       <button class="bannerAct" data-a="print-month" data-month="${b.month}" type="button">Drukuj raport</button>${close}</section>`;
-  if (b.kind === "incomplete") return `<section class="banner warn"><span class="bannerText"><b>${monthName(b.month)}</b> jest niekompletny · brakuje ${b.missing} ${pluralPL(b.missing, "dnia", "dni", "dni")}</span>
-      <button class="bannerAct" data-a="show-missing" data-month="${b.month}" type="button">Pokaż</button>${close}</section>`;
-  if (b.kind === "backup") return `<section class="banner"><span class="bannerText">${b.days == null ? "Nie masz jeszcze kopii zapasowej" : `Ostatnia kopia była ${dni(b.days)} temu`}</span>
+  if (b.kind === "incomplete") return `<section class="banner warn"><span class="bannerText"><b>${monthName(b.month)}</b> – ${dni(b.missing)} bez wpisu</span>
+      <button class="bannerAct" data-a="show-missing" data-month="${b.month}" type="button">Uzupełnij</button>${close}</section>`;
+  if (b.kind === "backup") return `<section class="banner"><span class="bannerText">${b.days == null ? "Nie masz jeszcze kopii zapasowej" : `Ostatnia kopia: ${dni(b.days)} temu`}</span>
       <button class="bannerAct" data-a="share-backup" type="button">Zrób kopię</button>${close}</section>`;
   return "";
 }
@@ -125,7 +128,7 @@ function dayHTML(db, iso, state) {
     return `<div class="${cls.filter(Boolean).join(" ")}" ${attrs}>${dn}<div class="dmain"><span class="muted">${hol ? escapeHtml(hol) : "Wolne"}</span></div></div>`;
   }
   if (isMissingDay(db, iso, state.today)) { cls.push("miss"); main = `<span class="missText">Brak wpisu</span>`; }
-  else if (isToday) main = `<span class="muted">Dzisiaj</span>`;
+  else if (isToday) main = `<span class="muted">Dziś</span>`;
   else if (iso > state.today) cls.push("future");
   if (!work && hol) main = `<span class="muted">${escapeHtml(hol)}</span>`;
   if (open) main += quickHTML(db, iso);
@@ -145,29 +148,29 @@ export function daySheetHTML(db, iso, edit) {
   const day = getDay(db, iso), status = dayStatus(day), min = dayMinutes(day), hol = holidayName(iso);
   const shifts = (day?.shifts || []).map((s, i) => `
     <div class="shiftRow${edit.index === i ? " editing" : ""}">
-      <button class="t" data-a="edit-shift" data-i="${i}" type="button" aria-label="Zmień ${s.start}–${s.end}">${s.start} – ${s.end}</button>
+      <button class="t" data-a="edit-shift" data-i="${i}" type="button" aria-label="Edytuj godziny ${s.start}–${s.end}">${s.start} – ${s.end}</button>
       <span class="m">${fmtHM(shiftMinutes(iso, s))}</span>
-      <button class="iconBtn" data-a="del-shift" data-i="${i}" type="button" aria-label="Usuń ${s.start}–${s.end}">${icon("trash")}</button>
+      <button class="iconBtn" data-a="del-shift" data-i="${i}" type="button" aria-label="Usuń godziny ${s.start}–${s.end}">${icon("trash")}</button>
     </div>`).join("");
   const editing = edit.index >= 0;
   const tpl = !editing && db.settings.shiftTemplates.length ? `<div class="quick" style="margin-bottom:12px">${db.settings.shiftTemplates.map((t, i) =>
     `<button class="qbtn" data-a="sheet-tpl" data-i="${i}" type="button">${t.start}–${t.end}</button>`).join("")}</div>` : "";
   const st = ["", "paid", "unpaid", "sick", "off"].map(v =>
-    `<button type="button" data-a="set-status" data-v="${v}" class="${status === v ? "on" : ""}" aria-pressed="${status === v}">${v ? STATUS_LABEL[v] : "Brak"}</button>`).join("");
+    `<button type="button" data-a="set-status" data-v="${v}" class="${status === v ? "on" : ""}" aria-pressed="${status === v}">${v ? STATUS_LABEL[v] : "Zwykły"}</button>`).join("");
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div>
     <div class="sheetHead"><div style="flex:1"><h2>${fmtLongDate(iso)}</h2>${hol ? `<p>${escapeHtml(hol)}</p>` : ""}</div>
       ${min ? `<span class="sheetTotal">${fmtHM(min)}</span>` : ""}</div>
     ${shifts ? `<div style="margin-top:18px">${shifts}</div>` : ""}
-    <div class="secTitle">${editing ? "Zmień godziny" : shifts ? "Dodaj kolejne godziny" : "Dodaj godziny"}</div>
+    <div class="secTitle">${editing ? "Edytuj godziny" : shifts ? "Dodaj kolejne godziny" : "Dodaj godziny"}</div>
     ${tpl}
     <div class="timeRow">
       <div class="field"><label for="tStart">Wejście</label><input id="tStart" type="time" value="${edit.start}"></div>
       <div class="field"><label for="tEnd">Wyjście</label><input id="tEnd" type="time" value="${edit.end}"></div>
       <button class="btn" data-a="save-shift" type="button">${editing ? "Zapisz" : "Dodaj"}</button>
     </div>
-    ${editing ? `<button class="btn text block" style="margin-top:6px" data-a="cancel-edit" type="button">Anuluj zmianę</button>` : ""}
+    ${editing ? `<button class="btn text block" style="margin-top:6px" data-a="cancel-edit" type="button">Anuluj</button>` : ""}
     <div class="err" id="sheetErr" role="alert">${escapeHtml(edit.error || "")}</div>
-    <div class="secTitle">Status dnia</div>
+    <div class="secTitle">Rodzaj dnia</div>
     <div class="pills">${st}</div>
     <div class="secTitle">Notatka</div>
     <div class="field"><textarea id="noteField" rows="2" placeholder="Np. nadgodziny do odebrania">${escapeHtml(day?.note || "")}</textarea></div>
@@ -175,13 +178,13 @@ export function daySheetHTML(db, iso, edit) {
 }
 
 // ---------- Menu ----------
-export function menuHTML() {
+export function menuHTML(native = false) {
   const tile = (a, ic, title, sub) => `<button class="tile" data-a="${a}" type="button">${icon(ic)}<div><strong>${title}</strong><span>${sub}</span></div></button>`;
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div><div class="tiles">
-    ${tile("panel-range", "range", "Zakres dni", "Urlop, L4 albo godziny dla wielu dni")}
+    ${tile("panel-range", "range", "Kilka dni naraz", "Urlop, L4 albo godziny na wiele dni")}
     ${tile("panel-year", "stats", "Statystyki", "Godziny, wypłata i urlop w roku")}
-    ${tile("panel-settings", "settings", "Ustawienia", "Stawka, szablony, dni robocze")}
-    ${tile("panel-backup", "backup", "Kopia zapasowa", "Zapisz lub wczytaj dane")}
+    ${tile("panel-settings", "settings", "Ustawienia", native ? "Wygląd, stawka, przypomnienia" : "Wygląd, stawka, szablony")}
+    ${tile("panel-backup", "backup", "Kopia zapasowa", "Zapisz albo wczytaj dane")}
   </div>
   <div class="menuFoot"><button class="btn text" data-a="show-intro" type="button">Co nowego</button><button class="btn text" data-a="panel-info" type="button">O aplikacji</button></div>`;
 }
@@ -190,28 +193,30 @@ const panelTop = title => `<div class="panelBar"><button class="iconBtn" data-a=
   <h2 class="panelTitle">${title}</h2>`;
 
 // ---------- Zakres dni ----------
+export const rangeApplyLabel = (what, count) => `Zapisz ${what} (${dni(count)})`;
+export const RANGE_NONE = "Brak dni w wybranym zakresie";
 export const RANGE_WHAT = { hours: "godziny", paid: "urlop płatny", unpaid: "urlop bezpłatny", sick: "zwolnienie L4", off: "dzień wolny" };
 export function rangeHTML(db, r, count) {
   const kinds = [["hours", "Godziny"], ["paid", "Urlop płatny"], ["unpaid", "Urlop bezpłatny"], ["sick", "Zwolnienie L4"], ["off", "Dzień wolny"]];
   const tpl = db.settings.shiftTemplates.map((t, i) => `<button class="qbtn" data-a="range-tpl" data-i="${i}" type="button">${t.start}–${t.end}</button>`).join("");
   const sw = (id, label, on) => `<label class="row"><span>${label}</span><input class="switch" type="checkbox" id="${id}" ${on ? "checked" : ""}></label>`;
   const what = RANGE_WHAT[r.kind];
-  return `${panelTop("Zakres dni")}<div class="panelBody withBar">
+  return `${panelTop("Kilka dni naraz")}<div class="panelBody withBar">
     <div class="label">Co wpisać</div>
     <div class="pills">${kinds.map(([v, l]) => `<button type="button" data-a="range-kind" data-kind="${v}" data-v="${v === "hours" ? "" : v}" class="${r.kind === v ? "on" : ""}" aria-pressed="${r.kind === v}">${l}</button>`).join("")}</div>
     ${r.kind === "hours" ? `<div class="label">Godziny</div><div class="card"><div class="quick" style="margin:0 0 14px">${tpl}</div><div class="grid2">
         <div class="field"><label for="rStart">Wejście</label><input id="rStart" type="time" value="${r.start}"></div>
         <div class="field"><label for="rEnd">Wyjście</label><input id="rEnd" type="time" value="${r.end}"></div></div></div>` : ""}
-    <div class="label">Dni</div>
+    <div class="label">Zakres dat</div>
     <div class="card"><div class="grid2">
       <div class="field"><label for="rFrom">Od</label><input id="rFrom" type="date" value="${r.from}"></div>
       <div class="field"><label for="rTo">Do</label><input id="rTo" type="date" value="${r.to}"></div></div></div>
     <div class="rows" style="margin-top:10px">${sw("rSat", "Uwzględnij soboty", r.sat)}${sw("rSun", "Uwzględnij niedziele", r.sun)}${sw("rHol", "Uwzględnij święta", r.hol)}</div>
-    ${r.kind === "sick" ? `<p class="hint">Zwolnienie L4 liczy się w dniach kalendarzowych, dlatego obejmuje też weekendy i święta.</p>` : ""}
+    ${r.kind === "sick" ? `<p class="hint">Zwolnienie L4 obejmuje wszystkie dni kalendarzowe, także weekendy i święta.</p>` : ""}
   </div>
   <div class="actionBar">
-    <button class="btn block" data-a="range-apply" type="button" id="rangeApply" ${count ? "" : "disabled"}>${count ? `Zapisz ${what} dla ${count} ${pluralPL(count, "dnia", "dni", "dni")}` : "Brak dni w tym zakresie"}</button>
-    <button class="btn text danger block" data-a="range-remove" type="button">Usuń ${r.kind === "hours" ? "te godziny" : "status"} z tych dni</button>
+    <button class="btn block" data-a="range-apply" type="button" id="rangeApply" ${count ? "" : "disabled"}>${count ? rangeApplyLabel(what, count) : RANGE_NONE}</button>
+    <button class="btn text danger block" data-a="range-remove" type="button">${r.kind === "hours" ? "Usuń te godziny z wybranych dni" : "Usuń oznaczenia z wybranych dni"}</button>
   </div>`;
 }
 
@@ -230,21 +235,21 @@ export function yearHTML(db, year) {
       <div class="yearNav"><button class="iconBtn" data-a="year-prev" type="button" aria-label="Poprzedni rok">${icon("left")}</button>
         <strong>${year}</strong><button class="iconBtn" data-a="year-next" type="button" aria-label="Następny rok">${icon("right")}</button></div>
       <div class="bigValue">${fmtHM(t.min)}<small>godz.</small></div>
-      <div class="subValue">${pln(t.money)} za ${dni(t.workDays)} pracy</div>
+      <div class="subValue">${pln(t.money)} · ${dni(t.workDays)} pracy</div>
       <div class="bars" aria-label="Godziny w kolejnych miesiącach">${bars}</div>
     </div>
     <div class="label">Urlop płatny</div>
-    <div class="card"><div class="bigValue" style="font-size:26px">${t.paid}<small>z ${quota} dni wykorzystane</small></div>
+    <div class="card"><div class="bigValue" style="font-size:26px">${t.paid}<small>z ${n(quota, "dnia", "dni", "dni")} urlopu</small></div>
       <div class="meter"><i style="width:${quota ? Math.min(100, t.paid / quota * 100) : 0}%"></i></div>
       <p class="hint" style="margin:10px 0 0">Zostało ${dni(left)}.</p></div>
-    <div class="label">Pozostałe nieobecności</div>
+    <div class="label">Pozostałe</div>
     <div class="rows">${row("Urlop bezpłatny", dni(t.unpaid))}${row("Zwolnienie L4", dni(t.sick))}${row("Dni wolne", dni(t.off))}</div>
   </div>`;
 }
 
 // ---------- Ustawienia ----------
 export const THEMES = [["green", "Zieleń", "#1f5745"], ["navy", "Granat", "#24406b"], ["graphite", "Grafit", "#2b2b30"]];
-export const MODES = [["auto", "Auto"], ["light", "Jasny"], ["dark", "Ciemny"]];
+export const MODES = [["auto", "Systemowy"], ["light", "Jasny"], ["dark", "Ciemny"]];
 // opts: { mode, notify: null | { config, permission } } – notify tylko w aplikacji na Androida
 export function settingsHTML(db, theme = "green", markMode = "tiles", opts = {}) {
   const s = db.settings, mode = opts.mode || "auto";
@@ -260,73 +265,75 @@ export function settingsHTML(db, theme = "green", markMode = "tiles", opts = {})
     .map(([v, l, mini]) => `<button class="themeBtn markBtn${markMode === v ? " on" : ""}" data-a="marks" data-v="${v}" type="button" aria-pressed="${markMode === v}"><span class="mini">${mini}</span>${l}</button>`).join("");
   const modes = MODES.map(([v, l]) => `<button class="themeBtn modeBtn${mode === v ? " on" : ""}" data-a="mode" data-v="${v}" type="button" aria-pressed="${mode === v}"><span class="mini ${v}"></span>${l}</button>`).join("");
   return `${panelTop("Ustawienia")}<div class="panelBody">
-    <div class="label">Kolory</div>
+    <div class="label">Kolor</div>
     <div class="themes">${themes}</div>
     <div class="label">Motyw</div>
     <div class="themes">${modes}</div>
-    <p class="hint">Auto – jasny albo ciemny, tak jak w telefonie.</p>
+    <p class="hint">Systemowy – jasny albo ciemny, tak jak telefon.</p>
     <div class="label">Oznaczenia dni w kalendarzu</div>
     <div class="themes two">${marks}</div>
-    <div class="label">Rozliczenie</div>
+    <div class="label">Wypłata i urlop</div>
     <div class="rows">
-      <button class="row" data-a="sheet-rate" type="button"><span>Stawka godzinowa${s.rateHistory.length > 1 ? `<small>${s.rateHistory.length} zmiany w historii</small>` : ""}</span><span class="val">${pln(rate.rate)}</span>${icon("chev", "chev")}</button>
-      ${step("leaveQuota", "Urlop płatny w roku", "Liczba dni do wykorzystania", s.leaveQuota)}
+      <button class="row" data-a="sheet-rate" type="button"><span>Stawka godzinowa${s.rateHistory.length > 1 ? `<small>${s.rateHistory.length} ${pluralPL(s.rateHistory.length, "stawka", "stawki", "stawek")} w historii</small>` : ""}</span><span class="val">${pln(rate.rate)}</span>${icon("chev", "chev")}</button>
+      ${step("leaveQuota", "Wymiar urlopu", "Dni urlopu płatnego na rok", s.leaveQuota)}
     </div>
     <div class="label">Szablony godzin</div>
     <div class="card"><div class="tplChips">${tpls}<button class="addChip" data-a="sheet-tpl-add" type="button">${icon("plus")}Dodaj</button></div>
-      <p class="hint" style="margin:12px 0 0">Szablony pojawiają się przy każdym dniu – jedno dotknięcie zapisuje godziny.</p></div>
+      <p class="hint" style="margin:12px 0 0">Twoje stałe godziny pracy. Dotknij szablonu przy pustym dniu – godziny zapiszą się od razu.</p></div>
     <div class="label">Dni robocze</div>
     <div class="rows">${sw("defaultIncludeSat", "Pracuję w soboty", s.defaultIncludeSat)}${sw("defaultIncludeSun", "Pracuję w niedziele", s.defaultIncludeSun)}${sw("defaultIncludeHolidays", "Pracuję w święta", s.defaultIncludeHolidays)}</div>
-    <p class="hint">Pusty dzień roboczy jest oznaczany jako „Brak wpisu”. Pozostałe puste dni są zwinięte jako wolne.</p>
+    <p class="hint">„Brak wpisu” pokazuje się tylko w dni robocze. Pozostałe dni są na liście zwinięte.</p>
     <div class="label">Raport</div>
-    <div class="rows">${sw("reportShowPay", "Pokazuj wypłatę na raporcie", s.reportShowPay !== false)}</div>
-    <p class="hint">Wypłata pojawia się tylko wtedy, gdy masz wpisaną stawkę.</p>
-    ${opts.notify ? notifyHTML(opts.notify) : ""}
-    <div class="label">Kopia zapasowa</div>
-    <div class="rows">${step("backupReminderDays", "Przypominaj o kopii", "Co ile dni", s.backupReminderDays)}</div>
+    <div class="rows">${sw("reportShowPay", "Pokazuj wypłatę w raporcie", s.reportShowPay !== false)}</div>
+    <p class="hint">Wymaga wpisanej stawki godzinowej.</p>
+    ${opts.notify ? notifyHTML(opts.notify, step("backupReminderDays", "Co ile dni", "Przypomnienie w aplikacji i powiadomienie", s.backupReminderDays))
+      : `<div class="label">Kopia zapasowa</div>
+    <div class="rows">${step("backupReminderDays", "Przypomnienie o kopii", "Co ile dni", s.backupReminderDays)}</div>`}
   </div>`;
 }
 
-function notifyHTML({ config: c, permission }) {
+// backupStep: licznik „co ile dni” – stoi pod przełącznikiem kopii i działa także przy wyłączonych powiadomieniach.
+function notifyHTML({ config: c, permission }, backupStep = "") {
   const allowed = permission === "granted";
   const on = c.on && allowed;
   const sw = (key, label, sub, checked) => `<label class="row"><span>${label}<small>${sub}</small></span><input class="switch" type="checkbox" data-notify="${key}" ${checked ? "checked" : ""}></label>`;
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === c.hour ? " selected" : ""}>${pad2(h)}:00</option>`).join("");
-  const modes = [["off", "Wyłączone"], ["daily", "Codziennie"], ["batch", "Gdy się zbiorą"]]
+  const modes = [["off", "Wyłączone"], ["daily", "Codziennie"], ["batch", "Po kilku dniach"]]
     .map(([v, l]) => `<button type="button" data-a="notify-missing" data-v="${v}" class="${c.missing === v ? "on" : ""}" aria-pressed="${c.missing === v}">${l}</button>`).join("");
-  const missingSub = { off: "Bez przypomnień o pustych dniach",
-    daily: "W dzień roboczy, gdy dzisiejszy dzień jest pusty",
-    batch: `Gdy ${pluralPL(c.batch, "zbierze", "zbiorą", "zbierze")} się ${c.batch} ${pluralPL(c.batch, "pusty dzień roboczy", "puste dni robocze", "pustych dni roboczych")}, potem co 2 dni` }[c.missing];
+  const missingSub = { off: "Bez przypomnień o dniach bez wpisu",
+    daily: "W każdy dzień roboczy, jeśli nie wpiszesz godzin",
+    batch: `Gdy ${pluralPL(c.batch, "uzbiera", "uzbierają", "uzbiera")} się ${c.batch} ${pluralPL(c.batch, "dzień roboczy", "dni robocze", "dni roboczych")} bez wpisu. Potem co 2 dni, aż je uzupełnisz.` }[c.missing];
   const status = permission === "denied"
-    ? "Brak zgody. Włącz w ustawieniach telefonu: Aplikacje → Czas pracy → Powiadomienia."
+    ? "Powiadomienia są zablokowane w telefonie. Włącz je w Ustawieniach → Aplikacje → Czas pracy → Powiadomienia."
     : on ? `Najwyżej jedno dziennie, o ${pad2(c.hour)}:00` : "Wyłączone";
-  return `<div class="label">Powiadomienia</div>
+  return `<div class="label">Przypomnienia</div>
     <div class="rows${on ? "" : " off"}">
-      ${sw("on", "Przypomnienia", status, on)}
-      <div class="row"><span>Godzina</span><select id="notifyHour" aria-label="Godzina przypomnień">${hours}</select></div>
-      <div class="row"><span>Zaległe godziny<small>${missingSub}</small></span></div>
+      ${sw("on", "Włącz przypomnienia", status, on)}
+      <div class="row"><span>Godzina przypomnienia</span><select id="notifyHour" aria-label="Godzina przypomnienia">${hours}</select></div>
+      <div class="row"><span>Dni bez wpisu<small>${missingSub}</small></span></div>
       <div class="pills">${modes}</div>
-      ${c.missing === "batch" ? `<div class="row"><span>Po ilu pustych dniach</span>
+      ${c.missing === "batch" ? `<div class="row"><span>Po ilu dniach bez wpisu</span>
         <div class="stepper"><button type="button" data-a="notify-batch" data-d="-1" aria-label="Mniej">−</button><output>${c.batch}</output>
         <button type="button" data-a="notify-batch" data-d="1" aria-label="Więcej">+</button></div></div>` : ""}
-      ${sw("month", "Koniec miesiąca", "1. dnia: czy poprzedni miesiąc jest kompletny", c.month)}
-      ${sw("backup", "Kopia zapasowa", "Według ustawienia „Przypominaj o kopii” poniżej", c.backup)}
+      ${sw("month", "Raport za miesiąc", "1. dnia miesiąca: czy możesz już drukować raport", c.month)}
+      ${sw("backup", "Kopia zapasowa", "Gdy dawno nie było kopii", c.backup)}
+      ${backupStep.replace('<div class="row">', '<div class="row keepOn">')}
     </div>
-    ${on ? `<button class="btn text block" style="margin-top:6px" data-a="notify-test" type="button">Wyślij próbne powiadomienie</button>` : ""}
-    <p class="hint">Przypomnienie może przyjść kilkanaście minut po czasie – Android tak oszczędza baterię.</p>`;
+    ${on ? `<button class="btn text block" style="margin-top:6px" data-a="notify-test" type="button">Wyślij powiadomienie testowe</button>` : ""}
+    <p class="hint">Android może opóźnić przypomnienie o kilkanaście minut, żeby oszczędzać baterię.</p>`;
 }
 export function rateSheetHTML(db) {
   const h = db.settings.rateHistory;
   const list = [...h].map((r, i) => ({ r, i })).reverse().map(({ r, i }) => `<div><span><strong>${pln(r.rate)}</strong><small>${r.from <= RATE_START ? "od początku" : "od " + fmtFullDate(r.from)}</small></span>
     ${h.length > 1 ? `<button class="iconBtn" data-a="del-rate" data-i="${i}" type="button" aria-label="Usuń stawkę">${icon("trash")}</button>` : ""}</div>`).join("");
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div><div class="sheetHead"><h2>Stawka godzinowa</h2></div>
-    <p class="hint" style="margin:8px 4px 0">Każda stawka obowiązuje od wskazanego dnia. Wcześniejsze dni liczą się starą stawką.</p>
+    <p class="hint" style="margin:8px 4px 0">Nowa stawka obowiązuje od wybranego dnia. Wcześniejsze dni liczą się według poprzedniej.</p>
     <div class="rateList" style="margin-top:16px">${list}</div>
     <div class="secTitle">Nowa stawka</div>
     <div class="grid2">
-      <div class="field"><label for="rateVal">Kwota za godzinę</label><input id="rateVal" type="number" step="0.01" min="0" inputmode="decimal" placeholder="np. 35,00"></div>
+      <div class="field"><label for="rateVal">Stawka za godzinę (zł)</label><input id="rateVal" type="number" step="0.01" min="0" inputmode="decimal" placeholder="np. 35,00"></div>
       <div class="field"><label for="rateFrom">Obowiązuje od</label><input id="rateFrom" type="date" value="${ym(todayISO())}-01"></div></div>
-    <div class="sheetFoot"><button class="btn block" data-a="add-rate" type="button">Zapisz nową stawkę</button></div>`;
+    <div class="sheetFoot"><button class="btn block" data-a="add-rate" type="button">Zapisz stawkę</button></div>`;
 }
 export function tplSheetHTML() {
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div><div class="sheetHead"><h2>Nowy szablon godzin</h2></div>
@@ -341,31 +348,32 @@ export function backupHTML(meta, canShare, hasMain, native = null) {
   const last = meta.lastBackup ? fmtFullDate(meta.lastBackup.slice(0, 10)) : "";
   if (native) {
     const a = native.autoBackup;
-    const auto = a?.ok ? `Ostatnia: ${fmtFullDate(a.last)}.` : a && !a.ok ? "Ostatnia próba się nie udała – spróbuj „Zapisz teraz”." : "Jeszcze nie było.";
+    const auto = a?.ok ? `Ostatnia kopia automatyczna: ${fmtFullDate(a.last)}.` : a && !a.ok ? "Ostatnia próba się nie udała. Spróbuj ponownie przyciskiem poniżej." : "Jeszcze nie zapisano żadnej kopii automatycznej.";
     return `${panelTop("Kopia zapasowa")}<div class="panelBody">
     <div class="card">
       <div class="bigValue" style="font-size:24px">${last ? `Ostatnia kopia: ${last}` : "Nie masz jeszcze kopii"}</div>
-      <p class="hint" style="margin:8px 0 18px">Kopia to jeden plik z wszystkimi danymi. Wyślij ją poza telefon – na Dysk Google albo do siebie mailem.</p>
+      <p class="hint" style="margin:8px 0 18px">Kopia to jeden plik ze wszystkimi Twoimi danymi. Trzymaj ją poza telefonem – na Dysku Google albo w mailu do siebie.</p>
       <div class="stack">
-        <button class="btn block" data-a="share-backup" type="button">Udostępnij kopię</button>
+        <button class="btn block" data-a="share-backup" type="button">Zapisz albo wyślij kopię</button>
         <button class="btn text block" data-a="import" type="button">Wczytaj kopię z pliku</button>
       </div></div>
     <div class="label">Kopia automatyczna</div>
-    <div class="card"><p class="hint" style="margin:0 0 14px">Co 7 dni, przy otwarciu aplikacji, plik zapisuje się w folderze Dokumenty/${escapeHtml(native.folder)} (4 ostatnie). Zostaje nawet po odinstalowaniu aplikacji. ${auto}</p>
+    <div class="card"><p class="hint" style="margin:0 0 14px">Raz w tygodniu, gdy otworzysz aplikację, kopia zapisuje się w telefonie w folderze Dokumenty/${escapeHtml(native.folder)}. Zostają 4 ostatnie pliki – także po odinstalowaniu aplikacji.</p>
+      <p class="hint" style="margin:0 0 14px">${auto}</p>
       <button class="btn tonal block" data-a="auto-backup" type="button">Zapisz teraz</button></div>
   </div>`;
   }
   return `${panelTop("Kopia zapasowa")}<div class="panelBody">
     <div class="card">
       <div class="bigValue" style="font-size:24px">${last ? `Ostatnia kopia: ${last}` : "Nie masz jeszcze kopii"}</div>
-      <p class="hint" style="margin:8px 0 18px">Kopia to jeden plik z wszystkimi danymi. Najlepiej wysłać ją poza telefon – na Dysk albo mailem.</p>
+      <p class="hint" style="margin:8px 0 18px">Kopia to jeden plik ze wszystkimi Twoimi danymi. Trzymaj ją poza telefonem – na Dysku Google albo w mailu do siebie.</p>
       <div class="stack">
-        ${canShare ? `<button class="btn block" data-a="share-backup" type="button">Udostępnij kopię</button>` : ""}
-        <button class="btn ${canShare ? "tonal" : ""} block" data-a="download-backup" type="button">Pobierz kopię do telefonu</button>
+        ${canShare ? `<button class="btn block" data-a="share-backup" type="button">Zapisz albo wyślij kopię</button>` : ""}
+        <button class="btn ${canShare ? "tonal" : ""} block" data-a="download-backup" type="button">Pobierz kopię</button>
         <button class="btn text block" data-a="import" type="button">Wczytaj kopię z pliku</button>
       </div></div>
     <div class="label">Stara wersja aplikacji</div>
-    <div class="card"><p class="hint" style="margin:0 0 14px">Kopiuje aktualne dane ze starej wersji Czasu pracy na tym telefonie. Stara wersja nie jest zmieniana.</p>
+    <div class="card"><p class="hint" style="margin:0 0 14px">Kopiuje godziny i ustawienia ze starej wersji Czasu pracy na tym telefonie. W starej wersji nic się nie zmieni.</p>
       <button class="btn tonal block" data-a="copy-main" type="button" ${hasMain ? "" : "disabled"}>${hasMain ? "Skopiuj dane ze starej wersji" : "Na tym telefonie nie ma starej wersji"}</button></div>
   </div>`;
 }
@@ -374,13 +382,13 @@ export function backupHTML(meta, canShare, hasMain, native = null) {
 export function infoHTML(version, native = null) {
   return `${panelTop("O aplikacji")}<div class="panelBody"><div class="card">
     <div class="bigValue" style="font-size:22px">Czas pracy ${version}</div>
-    ${native ? `<p class="hint" style="margin:6px 0 0">Aplikacja na Androida${native.build ? ` · budowanie ${escapeHtml(native.build)}` : ""}</p>` : ""}
-    <p class="hint" style="margin:10px 0 0">Dane zapisują się tylko na tym telefonie. Rób od czasu do czasu kopię zapasową, najlepiej poza telefon.</p>
-    <p class="hint" style="margin:10px 0 0">${native ? "Aplikacja ma osobne dane od wersji w przeglądarce – wpisuj godziny tylko w jednej z nich." : "Ta aplikacja zapisuje dane osobno od starej wersji Czasu pracy – zmiany w jednej nie trafiają do drugiej."}</p>
+    ${native ? `<p class="hint" style="margin:6px 0 0">Wersja na Androida${native.build ? ` · kompilacja ${escapeHtml(native.build)}` : ""}</p>` : ""}
+    <p class="hint" style="margin:10px 0 0">Dane są zapisane tylko na tym telefonie. Co jakiś czas zrób kopię zapasową i trzymaj ją poza telefonem.</p>
+    <p class="hint" style="margin:10px 0 0">${native ? "Ta aplikacja i wersja w przeglądarce mają osobne dane. Wpisuj godziny tylko w jednej z nich." : "Ta wersja i stara wersja Czasu pracy mają osobne dane. Zmiany w jednej nie trafiają do drugiej."}</p>
   </div>
   ${native?.canCheck ? `<div class="card">${native.update
-    ? `<p class="hint" style="margin:0 0 14px">Dostępna jest wersja ${escapeHtml(native.update.version)}. Pobierz plik APK i zainstaluj go na obecną wersję – dane zostaną.</p><a class="btn block updateLink" href="${escapeHtml(native.update.url)}">Pobierz wersję ${escapeHtml(native.update.version)}</a>`
-    : `<p class="hint" style="margin:0 0 14px">Aplikacja sama sprawdza nowe wersje raz na 12 godzin.</p><button class="btn tonal block" data-a="check-update" type="button">Sprawdź teraz</button>`}</div>` : ""}
+    ? `<p class="hint" style="margin:0 0 14px">Dostępna jest wersja ${escapeHtml(native.update.version)}. Pobierz plik APK i zainstaluj go bez odinstalowywania obecnej wersji – Twoje dane zostaną.</p><a class="btn block updateLink" href="${escapeHtml(native.update.url)}">Pobierz wersję ${escapeHtml(native.update.version)}</a>`
+    : `<p class="hint" style="margin:0 0 14px">Aplikacja sama sprawdza aktualizacje co 12 godzin.</p><button class="btn tonal block" data-a="check-update" type="button">Sprawdź teraz</button>`}</div>` : ""}
   </div>`;
 }
 
@@ -408,9 +416,9 @@ export function calendarHTML(db, month, state) {
 }
 
 function selCardHTML(db, iso, state) {
-  if (!iso) return `<section class="selCard"><p class="muted" style="margin:0">Dotknij dnia, żeby zobaczyć szczegóły.</p></section>`;
+  if (!iso) return `<section class="selCard"><p class="muted" style="margin:0">Wybierz dzień, aby zobaczyć szczegóły.</p></section>`;
   const day = getDay(db, iso), status = dayStatus(day), min = dayMinutes(day), hol = holidayName(iso);
-  const sub = [iso === state.today && "Dzisiaj", hol].filter(Boolean).join(", ");
+  const sub = [iso === state.today && "Dziś", hol].filter(Boolean).join(", ");
   if (!isFilled(day)) {
     const missing = isMissingDay(db, iso, state.today);
     return `<section class="selCard"><div class="selHead"><div><h3>${fmtLongDate(iso)}</h3>
@@ -431,11 +439,11 @@ export function introHTML(native = false) {
   return `<div class="grabZone" aria-hidden="true"><div class="grab"></div></div>
     <div class="sheetHead"><h2>Co nowego</h2></div>
     <div class="introList">
-      ${item("calendar", "Lista albo kalendarz", "Ikoną w prawym górnym rogu przełączasz widok miesiąca. Twój wybór zostaje zapamiętany.")}
-      ${item("palette", "Kolory", "W Ustawieniach, w sekcji Kolory, wybierzesz zieleń, granat albo grafit.")}
-      ${item("moon", "Ciemny motyw", "W Ustawieniach, w sekcji Motyw: jasny, ciemny albo tak jak w telefonie.")}
-      ${item("bolt", "Szybsze wpisywanie", "Dotknij pustego dnia i wybierz godziny z szablonu – zapisują się od razu. Każdą zmianę możesz cofnąć.")}
-      ${native ? item("bell", "Powiadomienia", "Gdy zbiorą się puste dni i na początku miesiąca – czy poprzedni jest kompletny. Ustawisz je w Ustawieniach.") : ""}
+      ${item("calendar", "Lista albo kalendarz", "Oglądaj miesiąc jako listę dni albo kalendarz. Przełączysz go ikoną w prawym górnym rogu.")}
+      ${item("palette", "Trzy kolory", "Zieleń, granat albo grafit – wybierzesz w Ustawieniach.")}
+      ${item("moon", "Ciemny motyw", "Włączysz go w Ustawieniach. Może też zmieniać się razem z telefonem.")}
+      ${item("bolt", "Szybsze wpisywanie", "Dotknij pustego dnia i wybierz godziny z szablonu – zapiszą się od razu. Pomyłkę cofniesz przyciskiem Cofnij.")}
+      ${native ? item("bell", "Przypomnienia", "Aplikacja przypomni o dniach bez wpisu i da znać, kiedy raport za miesiąc jest gotowy do druku.") : ""}
     </div>
-    <div class="sheetFoot"><button class="btn block" data-a="close-sheet" type="button">Zaczynamy</button></div>`;
+    <div class="sheetFoot"><button class="btn block" data-a="close-sheet" type="button">Rozumiem</button></div>`;
 }

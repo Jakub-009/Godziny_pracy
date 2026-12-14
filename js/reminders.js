@@ -1,9 +1,11 @@
 // Plan przypomnień (tylko aplikacja na Androida). Czyste obliczenia – bez telefonu, łatwe do testów.
-// Wynik: lista dni z liniami tekstu – najwyżej jedno powiadomienie dziennie, o wybranej godzinie.
+// Wynik: lista dni – najwyżej jedno powiadomienie dziennie, o wybranej godzinie.
+// Tytuł powiadomienia mówi, co zrobić (nazwę aplikacji Android pokazuje sam), treść – szczegóły.
+// Gdy jednego dnia wypada kilka spraw: tytuł z najważniejszej, pozostałe jako kolejne linie treści.
 // Plan układa się od nowa po każdym zapisie i otwarciu aplikacji. Godzin nie da się wpisać bez otwarcia
 // aplikacji, więc wystarczy założyć, że do tego czasu nic nowego nie przybędzie.
 import {
-  addDaysISO, addMonthsYM, daysInMonth, getDay, isFilled, isWorkday, isMissingDay, monthDays, monthName,
+  addDaysISO, addMonthsYM, daysInMonth, getDay, isFilled, isWorkday, isMissingDay, monthDays, monthName, monthAcc,
   pluralPL, trackingStart, ym
 } from "./data.js";
 
@@ -25,17 +27,19 @@ export function notifyConfig(settings) {
 const HORIZON = 45;      // dni do przodu
 const REPEAT_EVERY = 2;  // przypomnienie o zaległościach: co 2 dni
 const REPEAT_MAX = 8;
-const dniGen = n => `${n} ${pluralPL(n, "dnia", "dni", "dni")}`;
+const num = (n, one, few, many) => `${n} ${pluralPL(n, one, few, many)}`;
+// msg: { title, body, line } – line to jedno zdanie, gdy sprawa nie jest najważniejsza tego dnia.
+const msg = (title, body, line) => ({ title, body, line });
 
 // opts: { hourPassed – czy dzisiejsza godzina przypomnień już minęła, lastBackup, firstUse, reportDone }
 export function reminderPlan(db, today, config, opts = {}) {
   const days = new Map();
   const last = addDaysISO(today, HORIZON);
   const first = opts.hourPassed ? addDaysISO(today, 1) : today;
-  const add = (date, line, prio, route) => {
+  const add = (date, m, prio, route) => {
     if (date < first || date > last) return;
     if (!days.has(date)) days.set(date, []);
-    days.get(date).push({ line, prio, route });
+    days.get(date).push({ ...m, prio, route });
   };
   const start = trackingStart(db);
   // Puste dni robocze od dziś: wieczorem danego dnia liczą się już jako zaległe.
@@ -52,9 +56,8 @@ export function reminderPlan(db, today, config, opts = {}) {
       let before = count; // zaległe przed danym dniem
       for (let iso = today; iso <= last; iso = addDaysISO(iso, 1)) {
         if (!emptyWorkday(iso)) continue;
-        add(iso, before
-          ? `Brakuje godzin za dziś i ${before} ${pluralPL(before, "wcześniejszy dzień", "wcześniejsze dni", "wcześniejszych dni")}.`
-          : "Wpisz dzisiejsze godziny.", 2, "fill");
+        const more = before ? `Brakuje też ${num(before, "wcześniejszego dnia", "wcześniejszych dni", "wcześniejszych dni")}.` : "";
+        add(iso, msg("Wpisz dzisiejsze godziny", more, `Wpisz dzisiejsze godziny.${more ? " " + more : ""}`), 2, "fill");
         before++;
       }
     } else {
@@ -63,7 +66,8 @@ export function reminderPlan(db, today, config, opts = {}) {
         if (emptyWorkday(iso)) count++;
         if (count < config.batch || iso < first) continue;
         if (next && iso < next) continue;
-        add(iso, `Brakuje godzin z ${dniGen(count)} roboczych – uzupełnij.`, 2, "fill");
+        const what = `${num(count, "dzień roboczy", "dni robocze", "dni roboczych")} bez wpisu.`;
+        add(iso, msg("Uzupełnij godziny", what, `Uzupełnij godziny: ${what}`), 2, "fill");
         found++;
         next = addDaysISO(iso, REPEAT_EVERY);
       }
@@ -77,9 +81,10 @@ export function reminderPlan(db, today, config, opts = {}) {
       if (date < first || `${prev}-${String(daysInMonth(prev)).padStart(2, "0")}` < start) continue;
       if (opts.reportDone?.[prev] === "printed") continue;
       const missing = monthDays(prev).filter(emptyWorkday).length;
+      const title = missing ? `${monthName(prev)} – ${num(missing, "dzień", "dni", "dni")} bez wpisu` : `Raport za ${monthAcc(prev)} jest gotowy`;
       add(date, missing
-        ? `${monthName(prev)}: brakuje ${dniGen(missing)}. Uzupełnij przed wydrukiem raportu.`
-        : `${monthName(prev)} jest kompletny – możesz wydrukować raport.`, 1, `month:${prev}`);
+        ? msg(title, "Uzupełnij przed wydrukiem raportu.", `${title}.`)
+        : msg(title, "Wszystkie dni są wpisane. Możesz go wydrukować.", `${title} do druku.`), 1, `month:${prev}`);
     }
   }
 
@@ -89,11 +94,14 @@ export function reminderPlan(db, today, config, opts = {}) {
     const base = (opts.lastBackup || "").slice(0, 10) || opts.firstUse || today;
     let date = addDaysISO(base, every);
     while (date < first) date = addDaysISO(date, every);
-    for (let i = 0; i < 2; i++, date = addDaysISO(date, every)) add(date, "Zrób kopię zapasową poza telefonem.", 3, "backup");
+    for (let i = 0; i < 2; i++, date = addDaysISO(date, every))
+      add(date, msg("Zrób kopię zapasową", "Zapisz ją na Dysku Google albo wyślij sobie mailem.", "Zrób kopię zapasową."), 3, "backup");
   }
 
   return [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => {
     const sorted = items.slice().sort((a, b) => a.prio - b.prio);
-    return { date, lines: sorted.map(i => i.line), route: sorted[0].route };
+    const [top, ...rest] = sorted;
+    const body = [top.body, ...rest.map(i => i.line)].filter(Boolean).join("\n");
+    return { date, title: top.title, body, lines: sorted.map(i => i.line), route: top.route };
   });
 }

@@ -35,11 +35,11 @@ export function buildReportHTML(db, month, opts = {}) {
   const stats = [
     stat(fmtHM(t.min), "godzin łącznie", "main"),
     stat(t.workDays, pluralPL(t.workDays, "dzień pracy", "dni pracy", "dni pracy")),
-    t.paid && stat(t.paid, "urlop płatny"),
-    t.unpaid && stat(t.unpaid, "urlop bezpłatny"),
-    t.sick && stat(t.sick, "zwolnienie L4"),
+    t.paid && stat(t.paid, pluralPL(t.paid, "dzień urlopu płatnego", "dni urlopu płatnego", "dni urlopu płatnego")),
+    t.unpaid && stat(t.unpaid, pluralPL(t.unpaid, "dzień urlopu bezpłatnego", "dni urlopu bezpłatnego", "dni urlopu bezpłatnego")),
+    t.sick && stat(t.sick, pluralPL(t.sick, "dzień zwolnienia L4", "dni zwolnienia L4", "dni zwolnienia L4")),
     t.off && stat(t.off, pluralPL(t.off, "dzień wolny", "dni wolne", "dni wolnych")),
-    showPay && stat(pln(t.money), "wypłata (szacunkowo)")
+    showPay && stat(pln(t.money), "szacowana wypłata")
   ].filter(Boolean).join("");
 
   const fontFace = opts.font ? `
@@ -92,7 +92,7 @@ export function buildReportHTML(db, month, opts = {}) {
   .noprint button.sec { background: ${color.soft}; color: ${color.accent}; }
   @media print { .noprint { display: none; } .doc { padding: 0; } }
 </style></head><body>
-${opts.forPrint ? "" : `<div class="noprint"><button onclick="window.print()">Drukuj / zapisz PDF</button><button class="sec" onclick="window.close()">Zamknij</button></div>`}
+${opts.forPrint ? "" : `<div class="noprint"><button onclick="window.print()">Drukuj albo zapisz PDF</button><button class="sec" onclick="window.close()">Zamknij</button></div>`}
 <main class="doc">
   <header>
     <div><div class="kind">Ewidencja czasu pracy</div><h1>${escapeHtml(monthTitle(month))}</h1></div>

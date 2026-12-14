@@ -77,7 +77,7 @@ public class DrukarkaPlugin extends Plugin {
         final String html = call.getString("html");
         final String name = call.getString("name", "Ewidencja czasu pracy");
         if (html == null || html.isEmpty()) {
-            call.reject("Brak treści raportu.");
+            call.reject("Raport nie zawiera danych.");
             return;
         }
         getActivity().runOnUiThread(() -> {
@@ -103,7 +103,7 @@ public class DrukarkaPlugin extends Plugin {
                                 manager.print(name, adapter, attributes);
                                 call.resolve();
                             } catch (Exception e) {
-                                call.reject("Nie udało się otworzyć drukowania: " + e.getMessage());
+                                call.reject("Nie udało się otworzyć okna drukowania.", e); // szczegóły błędu – w logu, nie na ekranie
                             }
                         }, 400);
                     }
@@ -111,7 +111,7 @@ public class DrukarkaPlugin extends Plugin {
                 printView = view;
                 view.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
             } catch (Exception e) {
-                call.reject("Nie udało się przygotować raportu: " + e.getMessage());
+                call.reject("Nie udało się przygotować raportu.", e);
             }
         });
     }

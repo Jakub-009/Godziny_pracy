@@ -484,6 +484,7 @@ button.row:active { background: var(--row-press); }
 .rows .pills button { background: var(--fill); padding: 9px 13px; font-size: 14px; }
 .pills button.on[data-a="notify-missing"] { background: var(--accent); color: var(--on-accent); }
 .rows.off > :not(:first-child) { opacity: .45; pointer-events: none; }
+.rows.off > .keepOn { opacity: 1; pointer-events: auto; } /* licznik kopii działa też bez powiadomień */
 .updateLink { text-decoration: none; }
 
 /* ---------- Duża czcionka i powiększony ekran (np. Samsung: Rozmiar czcionki / Powiększenie ekranu) ----------

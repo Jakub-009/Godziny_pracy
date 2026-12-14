@@ -50,7 +50,7 @@ export async function shareBackup(name, json) {
   if (!files || !share) throw new Error("Udostępnianie nie jest dostępne.");
   const saved = await files.writeFile({ path: name, data: json, directory: "CACHE", encoding: "utf8" });
   try {
-    await share.share({ title: "Kopia – Czas pracy", dialogTitle: "Zapisz albo wyślij kopię", files: [saved.uri] });
+    await share.share({ title: "Kopia zapasowa – Czas pracy", dialogTitle: "Zapisz albo wyślij kopię", files: [saved.uri] });
   } catch (error) {
     // Zamknięcie okna udostępniania to nie błąd – kopia po prostu nie powstała.
     if (/cancel/i.test(error?.message ?? "")) return false;
@@ -151,7 +151,7 @@ let channelReady = false;
 async function ensureChannel(n) {
   if (channelReady) return;
   try {
-    await n.createChannel({ id: CHANNEL, name: "Przypomnienia", description: "Zaległe godziny, koniec miesiąca, kopia zapasowa", importance: 4, visibility: 1 });
+    await n.createChannel({ id: CHANNEL, name: "Przypomnienia", description: "Dni bez wpisu, raport za miesiąc, kopia zapasowa", importance: 4, visibility: 1 });
   } catch { /* kanał domyślny też zadziała */ }
   channelReady = true;
 }
@@ -159,7 +159,7 @@ async function ensureChannel(n) {
 const at = (date, hour) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d, hour, 0, 0, 0); };
 const idOf = date => Number(date.replace(/-/g, "")); // jedno powiadomienie na dzień
 
-// plan z reminders.js: [{date, lines, route}]
+// plan z reminders.js: [{date, title, body, route}]
 export async function schedule(plan, config) {
   const n = plugin("LocalNotifications");
   if (!isNative() || !n) return;
@@ -172,8 +172,8 @@ export async function schedule(plan, config) {
   for (const day of plan) {
     const when = at(day.date, config.hour);
     if (when <= now) continue;
-    const body = day.lines.join("\n");
-    list.push({ id: idOf(day.date), title: "Czas pracy", body, largeBody: body, extra: { route: day.route },
+    const body = day.body || "";
+    list.push({ id: idOf(day.date), title: day.title, body, largeBody: body, extra: { route: day.route },
       schedule: { at: when, allowWhileIdle: true }, channelId: CHANNEL, isExactNotification: false, ...ICON });
   }
   if (list.length) await n.schedule({ notifications: list.slice(0, 60) });
@@ -183,7 +183,7 @@ export async function testNotification() {
   const n = plugin("LocalNotifications");
   if (!n) return;
   await ensureChannel(n);
-  await n.schedule({ notifications: [{ id: 1, title: "Czas pracy", body: "Tak będą wyglądać przypomnienia.", channelId: CHANNEL, ...ICON,
+  await n.schedule({ notifications: [{ id: 1, title: "Powiadomienie testowe", body: "Tak będą wyglądać przypomnienia.", channelId: CHANNEL, ...ICON,
     isExactNotification: false, extra: { route: "settings" } }] });
 }
 

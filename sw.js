@@ -1,8 +1,8 @@
-// Czas pracy 6.1 (wersja w przeglądarce). Działanie offline. W aplikacji na Androida service worker nie jest używany.
+// Czas pracy 6.2 (wersja w przeglądarce). Działanie offline. W aplikacji na Androida service worker nie jest używany.
 // Strategia: od razu z pamięci (szybki start także przy słabym zasięgu), w tle pobranie nowszej wersji.
 // UWAGA: wszystkie apki na jakub-009.github.io dzielą jedną pamięć podręczną – kasujemy WYŁĄCZNIE własne wpisy.
 const PREFIX = "czas-pracy-test-";
-const CACHE = PREFIX + "6.1.1-1";
+const CACHE = PREFIX + "6.2.0-1";
 const FILES = [
   "./", "./index.html", "./manifest.webmanifest",
   "./css/app.css", "./js/app.js", "./js/data.js", "./js/views.js", "./js/report.js", "./js/native.js", "./js/reminders.js",
