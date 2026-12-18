@@ -60,7 +60,7 @@ export function bannerHTML(b) {
   if (!b) return "";
   if (b.kind === "start" && b.native) return `<section class="startCard">
       <h2>Przenieś dane ze starej wersji</h2>
-      <p>W starej wersji (w przeglądarce) wejdź w Menu → Kopia zapasowa → Udostępnij kopię i zapisz plik w telefonie. Potem wczytaj go tutaj.</p>
+      <p>W starej wersji (w przeglądarce) otwórz Menu → Ustawienia → Przejście na nową aplikację i dotknij „Zapisz kopię danych”. Potem wczytaj ten plik tutaj.</p>
       <div class="row"><button class="btn" data-a="import" type="button">Wczytaj kopię</button>
       <button class="btn text" data-a="dismiss-start" type="button">Zacznij od nowa</button></div></section>`;
   if (b.kind === "update") return `<section class="banner"><span class="bannerText">Nowa wersja <b>${escapeHtml(b.version)}</b></span>
