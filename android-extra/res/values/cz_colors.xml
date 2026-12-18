@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tło widżetów w trzech kolorach aplikacji (css/app.css: --bg), tryb jasny. Reszta kolorów jest w CzasWidgets.java. -->
+<!-- Tło widżetów w trzech kolorach aplikacji (css/app.css: zmienna bg), tryb jasny. Reszta kolorów jest w CzasWidgets.java. -->
 <resources>
     <color name="cz_bg_green">#F1F5F3</color>
     <color name="cz_bg_navy">#F2F4F8</color>
