@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tło widżetów w trybie ciemnym telefonu (css/app.css: --surface w trybie ciemnym). -->
+<resources>
+    <color name="cz_bg_green">#18201C</color>
+    <color name="cz_bg_navy">#181C24</color>
+    <color name="cz_bg_graphite">#1B1B1E</color>
+</resources>

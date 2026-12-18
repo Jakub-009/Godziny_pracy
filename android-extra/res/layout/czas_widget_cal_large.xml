@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widżet A 4×2 (Kalendarz): godziny w miesiącu, dni bez wpisu, „Dziś” | kalendarz miesiąca z kreskami.
+     Obrazy rysuje CzasWidgets.java, tło (kolor aplikacji) ustawia kod. Wersja ciemna (layout-night) powstaje
+     przy budowaniu: *_day → *_night. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/cz_bg_green"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="16dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/cz_text_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitStart" />
+
+        <ImageView
+            android:id="@+id/cz_miss_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:contentDescription="@string/cz_fill"
+            android:scaleType="fitStart"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/cz_btn_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:contentDescription="@string/cz_today"
+            android:scaleType="fitStart" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/cz_cal_day"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="10dp"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+</LinearLayout>

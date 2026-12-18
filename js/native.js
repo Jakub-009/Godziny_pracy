@@ -187,6 +187,34 @@ export async function testNotification() {
     isExactNotification: false, extra: { route: "settings" } }] });
 }
 
+// ---------- widżety na ekranie głównym ----------
+// Natywna część: android-extra/ (kopiowana do projektu Androida przy budowaniu).
+let widgetPlugin, lastWidget = "";
+export async function updateWidget(snapshot) {
+  if (!isNative()) return;
+  widgetPlugin ??= plugin("CzasWidget") ?? capacitor()?.registerPlugin?.("CzasWidget") ?? null;
+  const json = JSON.stringify(snapshot);
+  if (!widgetPlugin || json === lastWidget) return;
+  try { await widgetPlugin.update({ snapshot: json }); lastWidget = json; }
+  catch { /* widżet zostaje z poprzednimi danymi */ }
+}
+
+// Dotknięcie widżetu: czaspracy://open (sama aplikacja), ://today (wpis na dziś), ://fill (uzupełnianie braków).
+// Zimny start: adres z getLaunchUrl. Aplikacja w tle: zdarzenie appUrlOpen.
+const widgetTarget = url => {
+  const match = /^czaspracy:\/\/([a-z]+)/.exec(String(url ?? ""));
+  return match && ["open", "today", "fill"].includes(match[1]) ? match[1] : null;
+};
+export async function onWidgetTap(callback) {
+  const app = plugin("App");
+  if (!app) return;
+  try {
+    app.addListener("appUrlOpen", event => { const target = widgetTarget(event?.url); if (target) callback(target); });
+    const target = widgetTarget((await app.getLaunchUrl())?.url);
+    if (target) callback(target);
+  } catch { /* bez widżetu */ }
+}
+
 export function onNotificationTap(callback) {
   try {
     plugin("LocalNotifications")?.addListener?.("localNotificationActionPerformed", action => callback(action?.notification?.extra ?? {}));

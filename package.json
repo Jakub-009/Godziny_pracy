@@ -1,6 +1,6 @@
 {
   "name": "czas-pracy",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "private": true,
   "description": "Czas pracy – ewidencja godzin, urlopów i zwolnień (PWA + aplikacja Android)",
   "type": "module",

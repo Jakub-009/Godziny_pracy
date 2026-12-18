@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cz_cal_large_label">Kalendarz</string>
+    <string name="cz_cal_large_desc">Godziny w miesiącu, dni bez wpisu, wpis na dziś i kalendarz z kreskami</string>
+    <string name="cz_cal_small_label">Kalendarz (mały)</string>
+    <string name="cz_cal_small_desc">Kalendarz miesiąca z kreskami i suma godzin</string>
+    <string name="cz_week_large_label">Tydzień</string>
+    <string name="cz_week_large_desc">Godziny w miesiącu, dni bez wpisu, wpis na dziś i bieżący tydzień</string>
+    <string name="cz_week_small_label">Tydzień (mały)</string>
+    <string name="cz_week_small_desc">Godziny w miesiącu, dni bez wpisu i wpis na dziś</string>
+    <string name="cz_today">Wpisz godziny na dziś</string>
+    <string name="cz_fill">Uzupełnij dni bez wpisu</string>
+</resources>

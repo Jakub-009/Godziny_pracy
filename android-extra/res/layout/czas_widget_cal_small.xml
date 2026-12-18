@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widżet A 2×2 (Kalendarz): miesiąc i suma godzin nad kalendarzem z kreskami. Jeden obraz (CzasWidgets.java),
+     dotknięcie otwiera aplikację. Wersja ciemna (layout-night) powstaje przy budowaniu: *_day → *_night. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/cz_bg_green"
+    android:padding="12dp">
+
+    <ImageView
+        android:id="@+id/cz_cal_day"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+</FrameLayout>

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createEmptyDB, normalize, monthTotals, holidayName, isMissingDay, addShift, setStatus } from "../js/data.js";
 import { reminderPlan, notifyConfig, NOTIFY_DEFAULTS } from "../js/reminders.js";
+import { widgetSnapshot } from "../js/widget.js";
 
 // Dni robocze pn–pt z godzinami 6–14 od `from` do `to` (włącznie).
 function dbWith(from, to, skip = []) {
@@ -120,4 +121,30 @@ test("tryb codzienny: tytuł i treść", () => {
   assert.equal(plan[0].title, "Wpisz dzisiejsze godziny");
   assert.equal(plan[0].body, "");
   assert.equal(plan[1].body, "Brakuje też 1 wcześniejszego dnia.");
+});
+
+test("6.3 – widżet: godziny miesiąca, braki, kalendarz i tydzień na dziś i kolejne dni, bez kwot", () => {
+  const db = dbWith("2026-12-01", "2026-12-15", ["2026-12-09"]);
+  setStatus(db, "2026-12-09", "sick");
+  db.settings.rate = 40;
+  const snap = widgetSnapshot(db, "2026-12-18", "navy");
+  assert.equal(snap.theme, "navy");
+  assert.equal(snap.days.length, 14);
+  const [today, tomorrow] = snap.days;
+  assert.equal(today.month, "Grudzień");
+  assert.equal(today.hours, "80:00"); // 10 dni × 8 godz.
+  assert.equal(today.missing, 2);      // 16 i 17 grudnia
+  assert.equal(today.missingText, "2 dni bez wpisu");
+  assert.equal(today.lead, 1);         // 1 grudnia 2026 to wtorek
+  assert.equal(today.cal[8].s, "sick");
+  assert.equal(today.cal[15].s, "miss");
+  assert.equal(today.cal[0].s, "work");
+  assert.equal(today.cal[19].s, "future");
+  assert.equal(today.cal[5].red, true); // niedziela 6 grudnia
+  assert.deepEqual(today.week.map(d => d.text), ["8:00", "8:00", "–", "–", "dziś", "", ""]);
+  assert.equal(today.week[4].today, true);
+  // Następny dzień: piątek 18 grudnia też jest już brakiem.
+  assert.equal(tomorrow.missing, 3);
+  assert.doesNotMatch(JSON.stringify(snap), /zł|PLN/);
+  assert.equal(widgetSnapshot(db, "2026-12-18", "pink").theme, "green");
 });

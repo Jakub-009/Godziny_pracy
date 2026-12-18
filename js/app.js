@@ -1,4 +1,4 @@
-// Czas pracy 6.2. Stan, zdarzenia, okna, cofanie.
+// Czas pracy 6.3. Stan, zdarzenia, okna, cofanie.
 // Zapis wyłącznie pod PROTO_KEY i META_KEY. Dane starej wersji (MAIN_KEY) są tylko odczytywane.
 // Ten sam kod działa w przeglądarce i jako aplikacja na Androida (native.js – funkcje tylko z aplikacji).
 import * as D from "./data.js";
@@ -6,8 +6,9 @@ import * as V from "./views.js";
 import * as N from "./native.js";
 import { openReport, loadReportFont, buildReportHTML, REPORT_COLORS } from "./report.js";
 import { reminderPlan, notifyConfig, BATCH_LIMITS } from "./reminders.js";
+import { widgetSnapshot } from "./widget.js";
 
-const VERSION = "6.2.0"; // przy zmianie: także "version" w package.json
+const VERSION = "6.3.0"; // przy zmianie: także "version" w package.json
 const $ = id => document.getElementById(id);
 const num = (v, one, few, many) => `${v} ${D.pluralPL(v, one, few, many)}`;
 const dni = v => num(v, "dzień", "dni", "dni");
@@ -715,6 +716,11 @@ function applyTheme() {
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   N.setBarsDark(dark);
+  updateWidget();
+}
+// Widżety: dane na dziś i kolejne dni oraz kolor z Ustawień (zieleń, granat, grafit).
+function updateWidget() {
+  if (N.isNative() && S.db) N.updateWidget(widgetSnapshot(S.db, D.todayISO(), S.meta.theme || "green"));
 }
 darkQuery.addEventListener?.("change", () => { if ((S.meta.mode || "auto") === "auto") applyTheme(); });
 
@@ -761,6 +767,7 @@ function rescheduleSoon() {
   if (!N.isNative()) return;
   clearTimeout(rescheduleTimer);
   rescheduleTimer = setTimeout(() => {
+    updateWidget();
     const config = notifyConfig(S.db.settings), today = D.todayISO();
     const plan = reminderPlan(S.db, today, config, { hourPassed: new Date().getHours() >= config.hour,
       lastBackup: S.meta.lastBackup, firstUse: S.meta.firstUse, reportDone: S.meta.reportDone });
@@ -797,12 +804,22 @@ function openRoute(route) {
     const month = missing.length ? D.ym(missing[0]) : cur;
     setMonth(month, month === cur ? "today" : "top");
     if (missing.length) startFill(`${month}-01`, `${month}-31`);
+  } else if (route === "today") {
+    // Widżet: „Dziś” / plus – arkusz dzisiejszego dnia w bieżącym miesiącu.
+    setMonth(D.ym(S.today), "today");
+    setTimeout(() => openDay(S.today), 50);
   } else if (route.startsWith("month:")) setMonth(route.slice(6));
   else if (route === "backup") setTimeout(() => openPanel("backup"), 50);
   else if (route === "settings") setTimeout(() => openPanel("settings"), 50);
 }
 let pendingRoute = "";
 N.onNotificationTap(extra => { if (S.db) openRoute(extra.route); else pendingRoute = extra.route || ""; });
+// Dotknięcie widżetu: „open” tylko otwiera aplikację, „today” i „fill” jak trasy z powiadomień.
+N.onWidgetTap(target => {
+  const route = target === "open" ? "" : target;
+  if (!route) return;
+  if (S.db) openRoute(route); else pendingRoute = route;
+});
 async function startNative() {
   N.setupApp({
     // Systemowy „wstecz”: zamknij górne okno → zamknij aplikację.

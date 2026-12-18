@@ -4,9 +4,10 @@
 //  - drukowanie raportu: własna wtyczka „Drukarka” (systemowe okno druku Androida, także „Zapisz jako PDF”),
 //  - rozmiar tekstu: rośnie z ustawieniem „Rozmiar czcionki” telefonu, ale najwyżej do 130%,
 //  - ikonka powiadomień i ikona aplikacji rysowane wektorowo (zegar jak na ikonie wersji z przeglądarki),
-//  - uprawnienia do zapisu kopii w Dokumentach (Android 10 i starsze).
+//  - uprawnienia do zapisu kopii w Dokumentach (Android 10 i starsze),
+//  - widżety na ekran główny: Kalendarz i Tydzień, każdy 4×2 i 2×2 (pliki z android-extra/).
 // Można uruchamiać wiele razy – zmiany nie dublują się.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const cap = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
@@ -140,6 +141,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DrukarkaPlugin.class);
+        registerPlugin(CzasWidgetPlugin.class);
         super.onCreate(savedInstanceState);
         applyTextZoom();
     }
@@ -178,6 +180,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(DrukarkaPlugin::class.java)
+        registerPlugin(CzasWidgetPlugin::class.java)
         super.onCreate(savedInstanceState)
         applyTextZoom()
     }
@@ -263,6 +266,33 @@ if (!m.includes('requestLegacyExternalStorage')) {
   m = m.replace('<application', '<application\n        android:requestLegacyExternalStorage="true"');
 }
 if (!m.includes('WRITE_EXTERNAL_STORAGE') || !m.includes('requestLegacyExternalStorage')) throw new Error('Nie udało się dopisać uprawnień do AndroidManifest.xml.');
+
+// ---------- widżety ----------
+// Klasy Javy i zasoby z android-extra/ (nazwy cz_*, czas_widget_*, CzasWidget* – nie nadpisują plików Capacitora).
+if (!existsSync('android-extra')) throw new Error('Brak folderu android-extra/ (widżety).');
+cpSync('android-extra/java', 'android/app/src/main/java', { recursive: true });
+cpSync('android-extra/res', res, { recursive: true });
+// Układy dla trybu ciemnego: te same, tylko obrazy trafiają do *_night (CzasWidgets.java rysuje obie wersje).
+const WIDGETS = ['cal_large', 'cal_small', 'week_large', 'week_small'];
+mkdirSync(`${res}/layout-night`, { recursive: true });
+for (const w of WIDGETS) {
+  const day = readFileSync(`android-extra/res/layout/czas_widget_${w}.xml`, 'utf8');
+  if (!day.includes('_day"')) throw new Error(`Brak obrazów *_day w czas_widget_${w}.xml.`);
+  writeFileSync(`${res}/layout-night/czas_widget_${w}.xml`, day.replace(/@\+id\/(cz_\w+)_day"/g, '@+id/$1_night"'));
+}
+// Cztery pozycje na liście widżetów. Pierwsza dostaje też zmianę godziny i strefy (przestawienie dnia).
+const receiverClass = { cal_large: 'CzasWidgetCalLarge', cal_small: 'CzasWidgetCalSmall', week_large: 'CzasWidgetWeekLarge', week_small: 'CzasWidgetWeekSmall' };
+const receivers = WIDGETS.map(w => `
+        <receiver android:name=".${receiverClass[w]}" android:exported="true" android:label="@string/cz_${w}_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />${w === 'cal_large' ? `
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />` : ''}
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cz_widget_${w}" />
+        </receiver>`).join('');
+if (!m.includes('CzasWidgetCalLarge')) m = m.replace(/(\n\s*<\/application>)/, receivers + '$1');
+for (const w of WIDGETS) if (!m.includes(`.${receiverClass[w]}"`)) throw new Error('Nie udało się dopisać widżetów do AndroidManifest.xml.');
 writeFileSync(manifestPath, m);
 
-console.log(`Android: wersja ${versionName} (${versionCode}), podpis, drukowanie, ikony i uprawnienia gotowe.`);
+console.log(`Android: wersja ${versionName} (${versionCode}), podpis, drukowanie, ikony, uprawnienia i widżety gotowe.`);

@@ -94,6 +94,23 @@ Aplikacja raz na 12 godzin sprawdza na GitHubie (zakładka Releases tego repozyt
 Jeśli tak – na górze bieżącego miesiąca pojawia się „Dostępna wersja…” z przyciskiem Pobierz.
 Można też sprawdzić ręcznie: Menu → O aplikacji. Repozytorium musi być publiczne (tak jak przy GitHub Pages).
 
+## Widżety na ekranie głównym
+
+Od wersji 6.3. Przytrzymaj puste miejsce na ekranie → Widżety → Czas pracy. Do wyboru cztery:
+
+- **Kalendarz** (4×2) – godziny w miesiącu, dni bez wpisu, przycisk „Dziś” i kalendarz miesiąca z kreskami jak w aplikacji,
+- **Kalendarz (mały)** (2×2) – sam kalendarz z sumą godzin,
+- **Tydzień** (4×2) – godziny w miesiącu, dni bez wpisu, plus i bieżący tydzień (godziny, urlop, L4, brak wpisu),
+- **Tydzień (mały)** (2×2) – godziny w miesiącu, dni bez wpisu i plus.
+
+Dotknięcie widżetu otwiera aplikację, „Dziś” i plus – wpis na dziś, „dni bez wpisu” – uzupełnianie braków.
+Widżet nie pokazuje kwot (ekran główny widzi każdy). Kolor jest taki jak w Ustawieniach aplikacji, tryb ciemny – jak w telefonie.
+
+Dane widżet dostaje od aplikacji po każdym zapisie, od razu na dziś i dwa tygodnie naprzód, więc po północy przechodzi
+na nowy dzień sam. Po instalacji aktualizacji trzeba raz otworzyć aplikację, żeby widżet dostał dane.
+Pliki: `js/widget.js` (dane), `android-extra/` (Java, układy, czcionki, podglądy), dołączane przy budowaniu przez
+`scripts/patch-android.mjs`.
+
 ## Aktualizacja aplikacji
 
 1. Wgraj zmienione pliki do repozytorium.

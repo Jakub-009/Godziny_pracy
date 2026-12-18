@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Obrazy widżetów: *_day w układzie jasnym, *_night w ciemnym (layout-night tworzy patch-android.mjs). -->
+<resources>
+    <item name="cz_text_day" type="id" />
+    <item name="cz_text_night" type="id" />
+    <item name="cz_miss_day" type="id" />
+    <item name="cz_miss_night" type="id" />
+    <item name="cz_btn_day" type="id" />
+    <item name="cz_btn_night" type="id" />
+    <item name="cz_cal_day" type="id" />
+    <item name="cz_cal_night" type="id" />
+    <item name="cz_week_day" type="id" />
+    <item name="cz_week_night" type="id" />
+</resources>
